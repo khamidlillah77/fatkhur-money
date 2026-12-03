@@ -39,6 +39,8 @@ public class MainActivity extends AppCompatActivity implements TransaksiAdapter.
 
         findViewById(R.id.fab_tambah).setOnClickListener(v ->
             startActivity(new Intent(this, TambahTransaksiActivity.class)));
+
+        UpdateChecker.cek(this);
     }
 
     @Override
