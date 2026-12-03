@@ -61,15 +61,9 @@ public class LaporanFragment extends Fragment {
         }
         urut.sort((a, b) -> Long.compare(b.nilai, a.nilai));
 
-        long total = 0;
         for (int i = 0; i < Math.min(urut.size(), ChartKategori.WARNA.length); i++) {
             potongan.add(urut.get(i));
             legenda.add(new ItemLegenda(ChartKategori.WARNA[i], urut.get(i).nama, Util.rupiah(urut.get(i).nilai)));
-            total += urut.get(i).nilai;
-        }
-        for (int i = ChartKategori.WARNA.length; i < urut.size(); i++) {
-            potongan.add(urut.get(i));
-            total += urut.get(i).nilai;
         }
 
         ((ChartKategori) getView().findViewById(R.id.chart_kategori)).setData(potongan);

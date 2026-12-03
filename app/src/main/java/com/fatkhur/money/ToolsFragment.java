@@ -63,6 +63,7 @@ public class ToolsFragment extends Fragment {
     }
 
     private void dialogBudget() {
+        if (!isAdded()) return;
         List<Kategori> kat = db.kategoriByJenis(DbHelper.JENIS_KELUAR);
         String[] nama = new String[kat.size()];
         for (int i = 0; i < kat.size(); i++) nama[i] = kat.get(i).ikon + " " + kat.get(i).nama;
@@ -74,6 +75,7 @@ public class ToolsFragment extends Fragment {
     }
 
     private void inputNominalBudget(Kategori k) {
+        if (!isAdded()) return;
         EditText et = new EditText(requireContext());
         et.setHint("Batas per bulan, contoh 1000000");
         et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
@@ -102,6 +104,7 @@ public class ToolsFragment extends Fragment {
     }
 
     private void dialogTagihan() {
+        if (!isAdded()) return;
         View v = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_hutang, null, false);
         EditText nama = v.findViewById(R.id.et_h_nama);
         EditText nominal = v.findViewById(R.id.et_h_nominal);
@@ -134,6 +137,7 @@ public class ToolsFragment extends Fragment {
     private class BudgetAdapter extends RecyclerView.Adapter<BudgetHolder> {
         private final List<Budget> data = new ArrayList<>();
         private HashMap<Long, Long> pakai = new HashMap<>();
+        private android.content.Context ctx;
 
         void submit(List<Budget> l, HashMap<Long, Long> p) {
             data.clear();
@@ -145,7 +149,8 @@ public class ToolsFragment extends Fragment {
         @NonNull
         @Override
         public BudgetHolder onCreateViewHolder(@NonNull ViewGroup p, int vt) {
-            return new BudgetHolder(LayoutInflater.from(p.getContext()).inflate(R.layout.item_budget, p, false));
+            ctx = p.getContext();
+            return new BudgetHolder(LayoutInflater.from(ctx).inflate(R.layout.item_budget, p, false));
         }
 
         @Override
@@ -165,12 +170,16 @@ public class ToolsFragment extends Fragment {
             h.status.setText(lewat ? "⚠ Melebihi budget!"
                 : hampir ? "⚠ Hampir habis (" + persen + "%)"
                 : "Sisa " + Util.rupiah(Math.max(0, b.batas - terpakai)));
-            h.status.setTextColor(requireContext().getColor(lewat || hampir ? R.color.expense : R.color.muted));
+            h.status.setTextColor(ctx.getColor(lewat || hampir ? R.color.expense : R.color.muted));
             h.bar.setProgressTintList(android.content.res.ColorStateList.valueOf(
-                requireContext().getColor(lewat ? R.color.expense : hampir ? Color.rgb(253, 203, 110) : R.color.income)));
+                ctx.getColor(lewat ? R.color.expense : hampir ? Color.rgb(253, 203, 110) : R.color.income)));
 
-            h.itemView.setOnClickListener(x -> inputNominalBudget(k));
+            h.itemView.setOnClickListener(x -> {
+                if (!isAdded()) return;
+                inputNominalBudget(k);
+            });
             h.itemView.setOnLongClickListener(x -> {
+                if (!isAdded()) return true;
                 db.simpanBudget(k.id, 0);
                 refresh();
                 return true;
@@ -201,6 +210,7 @@ public class ToolsFragment extends Fragment {
 
     private class TagihanAdapter extends RecyclerView.Adapter<TagihanHolder> {
         private final List<Tagihan> data = new ArrayList<>();
+        private android.content.Context ctx;
 
         void submit(List<Tagihan> l) {
             data.clear();
@@ -211,7 +221,8 @@ public class ToolsFragment extends Fragment {
         @NonNull
         @Override
         public TagihanHolder onCreateViewHolder(@NonNull ViewGroup p, int vt) {
-            return new TagihanHolder(LayoutInflater.from(p.getContext()).inflate(R.layout.item_tagihan, p, false));
+            ctx = p.getContext();
+            return new TagihanHolder(LayoutInflater.from(ctx).inflate(R.layout.item_tagihan, p, false));
         }
 
         @Override
@@ -223,6 +234,7 @@ public class ToolsFragment extends Fragment {
             h.sub.setText("Tgl " + t.hariKe + " tiap bulan · " + kapan);
             h.nominal.setText(Util.rupiah(t.nominal));
             h.catat.setOnClickListener(x -> {
+                if (!isAdded()) return;
                 long kategoriId = 0;
                 for (Kategori k : db.kategoriByJenis(DbHelper.JENIS_KELUAR)) {
                     if (k.nama.toLowerCase().contains("tagihan")) { kategoriId = k.id; break; }
@@ -234,6 +246,7 @@ public class ToolsFragment extends Fragment {
                 refresh();
             });
             h.itemView.setOnLongClickListener(x -> {
+                if (!isAdded()) return true;
                 new AlertDialog.Builder(requireContext())
                     .setTitle("Hapus tagihan")
                     .setMessage(t.nama)

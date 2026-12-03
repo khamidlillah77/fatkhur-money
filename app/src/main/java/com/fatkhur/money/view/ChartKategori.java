@@ -57,7 +57,6 @@ public class ChartKategori extends View {
         long total = 0;
         for (Potongan p : data) total += p.nilai;
         if (total <= 0) return;
-
         float size = Math.min(w, h);
         float stroke = size * 0.16f;
         float radius = (size - stroke) / 2f - 8;
@@ -68,8 +67,9 @@ public class ChartKategori extends View {
         float mulai = -90;
         for (int i = 0; i < data.size(); i++) {
             float sweep = data.get(i).nilai * 360f / total;
+            if (sweep < 0.5f) continue;
             paint.setColor(WARNA[i % WARNA.length]);
-            canvas.drawArc(oval, mulai, Math.max(sweep - 2, 1), false, paint);
+            canvas.drawArc(oval, mulai, Math.max(sweep - 2, 0.5f), false, paint);
             mulai += sweep;
         }
 

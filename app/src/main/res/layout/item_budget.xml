@@ -41,8 +41,9 @@
         android:id="@+id/pb_budget"
         style="@android:style/Widget.Material.ProgressBar.Horizontal"
         android:layout_width="match_parent"
-        android:layout_height="10dp"
-        android:layout_marginTop="10dp" />
+        android:layout_height="14dp"
+        android:layout_marginTop="10dp"
+        android:max="100" />
 
     <TextView
         android:id="@+id/tv_b_status"

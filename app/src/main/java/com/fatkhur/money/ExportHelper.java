@@ -18,11 +18,13 @@ public final class ExportHelper {
     private ExportHelper() { }
 
     public static void exportCsv(Context ctx) {
+        Activity a = ctx instanceof Activity ? (Activity) ctx : null;
+        if (a == null || a.isFinishing()) return;
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("text/csv");
         i.putExtra(Intent.EXTRA_TITLE, "fatkhur-money.csv");
-        ((Activity) ctx).startActivityForResult(i, 9001);
+        a.startActivityForResult(i, 9001);
     }
 
     /** Dipanggil dari activity saat onActivityResult 9001. */
@@ -49,17 +51,21 @@ public final class ExportHelper {
     // ===== Backup JSON =====
 
     public static void backup(Context ctx) {
+        Activity a = ctx instanceof Activity ? (Activity) ctx : null;
+        if (a == null || a.isFinishing()) return;
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("application/json");
         i.putExtra(Intent.EXTRA_TITLE, "fatkhur-money-backup.json");
-        ((Activity) ctx).startActivityForResult(i, 9002);
+        a.startActivityForResult(i, 9002);
     }
 
     public static void restore(Context ctx) {
+        Activity a = ctx instanceof Activity ? (Activity) ctx : null;
+        if (a == null || a.isFinishing()) return;
         Intent i = new Intent(Intent.ACTION_GET_CONTENT);
         i.setType("application/json");
-        ((Activity) ctx).startActivityForResult(Intent.createChooser(i, "Pilih file backup"), 9003);
+        a.startActivityForResult(Intent.createChooser(i, "Pilih file backup"), 9003);
     }
 
     public static void tulisBackup(Context ctx, Uri uri) {

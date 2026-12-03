@@ -16,15 +16,24 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
 public class MainActivity extends AppCompatActivity {
 
     private ViewPager2 pager;
+    private boolean sudahInit;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        PinHelper.kunciJikaAda(this, this::init);
+        if (savedInstanceState == null) {
+            PinHelper.kunciJikaAda(this, this::init);
+        } else if (!PinHelper.adaPin(this)) {
+            init();
+        } else {
+            PinHelper.kunciJikaAda(this, this::init);
+        }
     }
 
     private void init() {
+        if (sudahInit) return;
+        sudahInit = true;
         setContentView(R.layout.activity_main);
 
         pager = findViewById(R.id.pager);

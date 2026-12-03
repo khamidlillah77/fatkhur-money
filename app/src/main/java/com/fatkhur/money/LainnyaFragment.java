@@ -89,6 +89,7 @@ public class LainnyaFragment extends Fragment {
 
     private class HutangAdapter extends RecyclerView.Adapter<HutangHolder> {
         private final List<Hutang> data = new java.util.ArrayList<>();
+        private android.content.Context ctx;
 
         void submit(List<Hutang> l) {
             data.clear();
@@ -99,7 +100,8 @@ public class LainnyaFragment extends Fragment {
         @NonNull
         @Override
         public HutangHolder onCreateViewHolder(@NonNull ViewGroup p, int vt) {
-            return new HutangHolder(LayoutInflater.from(p.getContext()).inflate(R.layout.item_hutang, p, false));
+            ctx = p.getContext();
+            return new HutangHolder(LayoutInflater.from(ctx).inflate(R.layout.item_hutang, p, false));
         }
 
         @Override
@@ -114,6 +116,7 @@ public class LainnyaFragment extends Fragment {
             if (t.jatuhTempo > 0) sub += " · tempo " + Util.tanggal(t.jatuhTempo);
             h.sub.setText(sub);
             h.bayar.setOnClickListener(x -> {
+                if (sisa <= 0 || !isAdded()) return;
                 db.bayarHutang(t.id, sisa);
                 // catat pengeluaran/pemasukan nyata ke transaksi
                 if (piutang) {
@@ -121,11 +124,12 @@ public class LainnyaFragment extends Fragment {
                 } else {
                     db.tambahTransaksi(DbHelper.JENIS_KELUAR, sisa, kategoriLainnyaKeluar(), dompetPertama(), "Pelunasan hutang: " + t.nama);
                 }
-                WidgetUpdater.updateAll(requireContext());
-                Toast.makeText(requireContext(), "Lunas: " + Util.rupiah(sisa), Toast.LENGTH_SHORT).show();
+                WidgetUpdater.updateAll(ctx);
+                Toast.makeText(ctx, "Lunas: " + Util.rupiah(sisa), Toast.LENGTH_SHORT).show();
                 adapter.submit(db.semuaHutang());
             });
             h.itemView.setOnLongClickListener(x -> {
+                if (!isAdded()) return true;
                 new AlertDialog.Builder(requireContext())
                     .setTitle("Hapus")
                     .setMessage(t.nama)

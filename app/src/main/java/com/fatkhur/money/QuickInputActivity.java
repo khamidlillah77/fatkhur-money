@@ -37,7 +37,6 @@ public class QuickInputActivity extends AppCompatActivity {
         jenis = getIntent().getIntExtra(EXTRA_JENIS, JENIS_KELUAR);
 
         setTitle(jenis == JENIS_MASUK ? "Pemasukan Cepat" : "Pengeluaran Cepat");
-        TextView hint = findViewById(R.id.et_keterangan); // pakai field keterangan sebagai catatan opsional
 
         RecyclerView rvK = findViewById(R.id.rv_kategori);
         rvK.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
