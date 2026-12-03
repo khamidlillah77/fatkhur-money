@@ -31,12 +31,12 @@ public class DbHelper extends SQLiteOpenHelper {
 
     @Override
     public void onCreate(SQLiteDatabase db) {
-        db.execSQL("CREATE TABLE kategori(id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, ikon TEXT NOT NULL, jenis INTEGER NOT NULL)");
-        db.execSQL("CREATE TABLE dompet(id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, saldo_awal INTEGER NOT NULL DEFAULT 0)");
-        db.execSQL("CREATE TABLE transaksi(id INTEGER PRIMARY KEY AUTOINCREMENT, jenis INTEGER NOT NULL, nominal INTEGER NOT NULL, kategori_id INTEGER NOT NULL, dompet_id INTEGER NOT NULL, keterangan TEXT, waktu INTEGER NOT NULL)");
-        db.execSQL("CREATE TABLE budget(id INTEGER PRIMARY KEY AUTOINCREMENT, kategori_id INTEGER NOT NULL, batas INTEGER NOT NULL)");
-        db.execSQL("CREATE TABLE hutang(id INTEGER PRIMARY KEY AUTOINCREMENT, jenis INTEGER NOT NULL, nama TEXT NOT NULL, nominal INTEGER NOT NULL, terbayar INTEGER NOT NULL DEFAULT 0, keterangan TEXT, jatuh_tempo INTEGER NOT NULL DEFAULT 0, waktu INTEGER NOT NULL)");
-        db.execSQL("CREATE TABLE tagihan(id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, nominal INTEGER NOT NULL, hari_ke INTEGER NOT NULL, terakhir_dicatat INTEGER NOT NULL DEFAULT 0)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS kategori(id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, ikon TEXT NOT NULL, jenis INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS dompet(id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, saldo_awal INTEGER NOT NULL DEFAULT 0)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS transaksi(id INTEGER PRIMARY KEY AUTOINCREMENT, jenis INTEGER NOT NULL, nominal INTEGER NOT NULL, kategori_id INTEGER NOT NULL, dompet_id INTEGER NOT NULL, keterangan TEXT, waktu INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS budget(id INTEGER PRIMARY KEY AUTOINCREMENT, kategori_id INTEGER NOT NULL, batas INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS hutang(id INTEGER PRIMARY KEY AUTOINCREMENT, jenis INTEGER NOT NULL, nama TEXT NOT NULL, nominal INTEGER NOT NULL, terbayar INTEGER NOT NULL DEFAULT 0, keterangan TEXT, jatuh_tempo INTEGER NOT NULL DEFAULT 0, waktu INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS tagihan(id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, nominal INTEGER NOT NULL, hari_ke INTEGER NOT NULL, terakhir_dicatat INTEGER NOT NULL DEFAULT 0)");
 
         seedKategori(db);
         seedDompet(db);
@@ -44,7 +44,17 @@ public class DbHelper extends SQLiteOpenHelper {
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldV, int newV) {
-        onCreate(db); // sederhana: buat ulang tabel jika belum ada
+        // Tabel lama tetap; tambah tabel baru jika belum ada. Seed hanya jika kosong.
+        onCreate(db);
+        if (hitung(db, "kategori") == 0) seedKategori(db);
+        if (hitung(db, "dompet") == 0) seedDompet(db);
+    }
+
+    private long hitung(SQLiteDatabase db, String tabel) {
+        Cursor c = db.rawQuery("SELECT COUNT(*) FROM " + tabel, null);
+        long n = 0;
+        try { if (c.moveToFirst()) n = c.getLong(0); } finally { c.close(); }
+        return n;
     }
 
     private void seedKategori(SQLiteDatabase db) {
