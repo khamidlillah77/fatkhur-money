@@ -49,6 +49,45 @@ public class DbHelper extends SQLiteOpenHelper {
         onCreate(db);
         if (hitung(db, "kategori") == 0) seedKategori(db);
         if (hitung(db, "dompet") == 0) seedDompet(db);
+        perbaikiKolom(db);
+    }
+
+    /** Tambah kolom yang hilang pada tabel lama (database versi lawan) supaya query tidak crash. */
+    private void perbaikiKolom(SQLiteDatabase db) {
+        tambahKolom(db, "transaksi", "keterangan", "TEXT DEFAULT ''");
+        tambahKolom(db, "transaksi", "waktu", "INTEGER DEFAULT 0");
+        tambahKolom(db, "transaksi", "dompet_id", "INTEGER DEFAULT 0");
+        tambahKolom(db, "hutang", "jenis", "INTEGER DEFAULT 0");
+        tambahKolom(db, "hutang", "nama", "TEXT DEFAULT ''");
+        tambahKolom(db, "hutang", "nominal", "INTEGER DEFAULT 0");
+        tambahKolom(db, "hutang", "terbayar", "INTEGER DEFAULT 0");
+        tambahKolom(db, "hutang", "keterangan", "TEXT DEFAULT ''");
+        tambahKolom(db, "hutang", "jatuh_tempo", "INTEGER DEFAULT 0");
+        tambahKolom(db, "hutang", "waktu", "INTEGER DEFAULT 0");
+        tambahKolom(db, "tagihan", "hari_ke", "INTEGER DEFAULT 1");
+        tambahKolom(db, "tagihan", "terakhir_dicatat", "INTEGER DEFAULT 0");
+        tambahKolom(db, "dompet", "saldo_awal", "INTEGER DEFAULT 0");
+        tambahKolom(db, "kategori", "jenis", "INTEGER DEFAULT 0");
+        tambahKolom(db, "budget", "batas", "INTEGER DEFAULT 0");
+    }
+
+    private void tambahKolom(SQLiteDatabase db, String tabel, String kolom, String definisi) {
+        java.util.Set<String> ada = new java.util.HashSet<>();
+        Cursor c = null;
+        try {
+            c = db.rawQuery("PRAGMA table_info(" + tabel + ")", null);
+            while (c.moveToNext()) ada.add(c.getString(1));
+        } catch (Exception ignored) {
+            return;
+        } finally {
+            if (c != null) c.close();
+        }
+        if (ada.contains(kolom)) return;
+        try {
+            db.execSQL("ALTER TABLE " + tabel + " ADD COLUMN " + kolom + " " + definisi);
+        } catch (Exception ignored) {
+            // kolom sudah ditambah proses lain / tabel tidak ada: aman diabaikan
+        }
     }
 
     private long hitung(SQLiteDatabase db, String tabel) {

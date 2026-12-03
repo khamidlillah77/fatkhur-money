@@ -65,9 +65,14 @@ public class ToolsFragment extends Fragment {
     }
 
     private void refresh() {
-        budgetAdapter.submit(db.semuaBudget(), db.pengeluaranPerKategoriBulanIni());
-        tagihanAdapter.submit(db.semuaTagihan());
-        targetAdapter.submit(db.semuaTarget());
+        if (db == null || !isAdded()) return;
+        try {
+            budgetAdapter.submit(db.semuaBudget(), db.pengeluaranPerKategoriBulanIni());
+            tagihanAdapter.submit(db.semuaTagihan());
+            targetAdapter.submit(db.semuaTarget());
+        } catch (Exception ignored) {
+            // DB bermasalah: tampil kosong, jangan crash
+        }
     }
 
     private void dialogBudget() {

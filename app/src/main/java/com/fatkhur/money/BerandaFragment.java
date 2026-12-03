@@ -57,22 +57,26 @@ public class BerandaFragment extends Fragment implements TransaksiAdapter.OnLong
     @Override
     public void onResume() {
         super.onResume();
-        if (getView() == null) return;
-        TextView saldo = getView().findViewById(R.id.tv_saldo);
-        TextView masuk = getView().findViewById(R.id.tv_masuk_bulan);
-        TextView keluar = getView().findViewById(R.id.tv_keluar_bulan);
+        if (getView() == null || db == null || !isAdded()) return;
+        try {
+            TextView saldo = getView().findViewById(R.id.tv_saldo);
+            TextView masuk = getView().findViewById(R.id.tv_masuk_bulan);
+            TextView keluar = getView().findViewById(R.id.tv_keluar_bulan);
 
-        saldo.setText(Util.rupiah(db.totalSaldo()));
-        long[] b = db.totalBulanIni();
-        masuk.setText(Util.rupiah(b[0]));
-        keluar.setText(Util.rupiah(b[1]));
+            saldo.setText(Util.rupiah(db.totalSaldo()));
+            long[] b = db.totalBulanIni();
+            masuk.setText(Util.rupiah(b[0]));
+            keluar.setText(Util.rupiah(b[1]));
 
-        List<Transaksi> list = db.semuaTransaksi();
-        adapter.submit(list);
-        boolean kosong = list.isEmpty();
-        getView().findViewById(R.id.tv_kosong).setVisibility(kosong ? View.VISIBLE : View.GONE);
-        getView().findViewById(R.id.rv_transaksi).setVisibility(kosong ? View.GONE : View.VISIBLE);
-        stripAdapter.submit(db.semuaDompet());
+            List<Transaksi> list = db.semuaTransaksi();
+            adapter.submit(list);
+            boolean kosong = list.isEmpty();
+            getView().findViewById(R.id.tv_kosong).setVisibility(kosong ? View.VISIBLE : View.GONE);
+            getView().findViewById(R.id.rv_transaksi).setVisibility(kosong ? View.GONE : View.VISIBLE);
+            stripAdapter.submit(db.semuaDompet());
+        } catch (Exception ignored) {
+            // DB bermasalah: jangan crash
+        }
     }
 
     @Override

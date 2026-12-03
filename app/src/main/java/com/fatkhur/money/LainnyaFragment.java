@@ -55,7 +55,12 @@ public class LainnyaFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
-        adapter.submit(db.semuaHutang());
+        if (db == null || !isAdded()) return;
+        try {
+            adapter.submit(db.semuaHutang());
+        } catch (Exception ignored) {
+            // DB bermasalah: jangan crash
+        }
     }
 
     /** Transfer uang antar dompet: catat keluar dari dompet A + masuk ke dompet B. */

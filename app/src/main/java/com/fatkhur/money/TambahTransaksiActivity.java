@@ -32,7 +32,12 @@ public class TambahTransaksiActivity extends AppCompatActivity {
         db = DbHelper.get(this);
         idEdit = getIntent().getLongExtra(EXTRA_ID, -1);
 
-        Transaksi lama = idEdit > 0 ? db.transaksiById(idEdit) : null;
+        Transaksi lama = null;
+        try {
+            lama = idEdit > 0 ? db.transaksiById(idEdit) : null;
+        } catch (Exception e) {
+            idEdit = -1; // data edit rusak: masuk mode tambah biasa, jangan crash
+        }
         if (lama != null) jenis = lama.jenis;
 
         TabLayout tabs = findViewById(R.id.tabs_jenis);
@@ -90,7 +95,12 @@ public class TambahTransaksiActivity extends AppCompatActivity {
     }
 
     private void muatKategori() {
-        List<Kategori> list = db.kategoriByJenis(jenis);
+        List<Kategori> list;
+        try {
+            list = db.kategoriByJenis(jenis);
+        } catch (Exception e) {
+            list = new java.util.ArrayList<>();
+        }
         if (list.isEmpty()) list.add(new Kategori(0, "Lainnya", "📦", jenis));
         kategoriAdapter.submit(list);
     }
@@ -114,18 +124,23 @@ public class TambahTransaksiActivity extends AppCompatActivity {
         }
         Kategori k = kategoriAdapter.selected();
         Dompet d = dompetAdapter.selected();
-        if (k == null || d == null) {
+        if (k == null || k.id <= 0 || d == null) {
             Toast.makeText(this, "Pilih kategori dan dompet", Toast.LENGTH_SHORT).show();
             return;
         }
         String ket = ((android.widget.EditText) findViewById(R.id.et_keterangan)).getText().toString().trim();
 
-        if (idEdit > 0 && db.transaksiById(idEdit) != null) {
-            db.updateTransaksi(idEdit, jenis, nominal, k.id, d.id, ket);
-            Toast.makeText(this, "Diubah", Toast.LENGTH_SHORT).show();
-        } else {
-            db.tambahTransaksi(jenis, nominal, k.id, d.id, ket);
-            Toast.makeText(this, "Tersimpan", Toast.LENGTH_SHORT).show();
+        try {
+            if (idEdit > 0 && db.transaksiById(idEdit) != null) {
+                db.updateTransaksi(idEdit, jenis, nominal, k.id, d.id, ket);
+                Toast.makeText(this, "Diubah", Toast.LENGTH_SHORT).show();
+            } else {
+                db.tambahTransaksi(jenis, nominal, k.id, d.id, ket);
+                Toast.makeText(this, "Tersimpan", Toast.LENGTH_SHORT).show();
+            }
+        } catch (Exception e) {
+            Toast.makeText(this, "Gagal menyimpan data", Toast.LENGTH_SHORT).show();
+            return;
         }
         WidgetUpdater.updateAll(this);
         finish();

@@ -47,8 +47,16 @@ public class LaporanFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
-        if (getView() == null) return;
+        if (getView() == null || db == null || !isAdded()) return;
 
+        try {
+            muatSemua();
+        } catch (Exception ignored) {
+            // DB bermasalah: tampil kosong, jangan crash
+        }
+    }
+
+    private void muatSemua() {
         HashMap<Long, Long> perKategori = db.pengeluaranPerKategoriBulanIni();
         List<ChartKategori.Potongan> potongan = new ArrayList<>();
         List<ItemLegenda> legenda = new ArrayList<>();

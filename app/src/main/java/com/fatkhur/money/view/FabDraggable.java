@@ -17,6 +17,7 @@ public final class FabDraggable {
     private static final String PREF = "fab_posisi";
 
     public static void pasang(View fab, RecyclerView target) {
+        if (!(fab.getContext() instanceof Activity)) return; // butuh activity utk prefs; jangan crash
         Activity act = (Activity) fab.getContext();
         SharedPreferences p = act.getSharedPreferences(PREF, Activity.MODE_PRIVATE);
         final float[] dx = {0};

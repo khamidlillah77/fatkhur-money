@@ -46,7 +46,7 @@ public class ChartBulanGanda extends View {
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         float w = getWidth(), h = getHeight();
-        if (masuk == null || masuk.isEmpty()) return;
+        if (masuk == null || masuk.isEmpty() || keluar == null || keluar.size() < masuk.size()) return;
 
         long maks = 1;
         for (int i = 0; i < masuk.size(); i++) {

@@ -22,6 +22,8 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        CrashGuard.pasang(this);
+        CrashGuard.tawarkanLaporan(this);
 
         if (savedInstanceState == null) {
             PinHelper.kunciJikaAda(this, this::init);
