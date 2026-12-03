@@ -1,7 +1,7 @@
 {
-    "urlApk":  "https://github.com/khamidlillah77/fatkhur-money/releases/download/v1.1/FatkhurMoney-v1.1.apk",
+    "urlApk":  "https://github.com/khamidlillah77/fatkhur-money/releases/download/v1.2/FatkhurMoney-v1.2.apk",
     "urlRelease":  "https://github.com/khamidlillah77/fatkhur-money/releases/latest",
-    "versionCode":  2,
-    "catatan":  "OCR struk + pemilahan item otomatis, 3 widget cepat",
-    "versiTerbaru":  "1.1"
+    "versionCode":  3,
+    "catatan":  "Update checker: pemberitahuan versi baru dengan unduh via browser",
+    "versiTerbaru":  "1.2"
 }
