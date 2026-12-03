@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <TextView
+        android:id="@+id/tv_h_judul"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Hutang / Piutang Baru"
+        android:textColor="@color/on_surface"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <EditText
+        android:id="@+id/et_h_nama"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_kartu"
+        android:hint="Nama orang / keterangan"
+        android:inputType="textCapWords"
+        android:padding="14dp"
+        android:textColor="@color/on_surface"
+        android:textColorHint="@color/muted" />
+
+    <EditText
+        android:id="@+id/et_h_nominal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_kartu"
+        android:hint="Nominal"
+        android:inputType="number"
+        android:padding="14dp"
+        android:textColor="@color/on_surface"
+        android:textColorHint="@color/muted" />
+
+    <EditText
+        android:id="@+id/et_h_ket"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_kartu"
+        android:hint="Keterangan (opsional)"
+        android:inputType="text"
+        android:padding="14dp"
+        android:textColor="@color/on_surface"
+        android:textColorHint="@color/muted" />
+
+    <EditText
+        android:id="@+id/et_h_tempo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_kartu"
+        android:hint="Jatuh tempo dalam berapa hari (0 = tidak ada)"
+        android:inputType="number"
+        android:padding="14dp"
+        android:textColor="@color/on_surface"
+        android:textColorHint="@color/muted" />
+</LinearLayout>

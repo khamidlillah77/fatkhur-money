@@ -8,11 +8,12 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.HashMap;
 import java.util.List;
 
 public class DbHelper extends SQLiteOpenHelper {
     private static final String DB_NAME = "fatkhur_money.db";
-    private static final int DB_VERSION = 1;
+    private static final int DB_VERSION = 2;
 
     public static final int JENIS_KELUAR = 0;
     public static final int JENIS_MASUK = 1;
@@ -33,9 +34,17 @@ public class DbHelper extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE kategori(id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, ikon TEXT NOT NULL, jenis INTEGER NOT NULL)");
         db.execSQL("CREATE TABLE dompet(id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, saldo_awal INTEGER NOT NULL DEFAULT 0)");
         db.execSQL("CREATE TABLE transaksi(id INTEGER PRIMARY KEY AUTOINCREMENT, jenis INTEGER NOT NULL, nominal INTEGER NOT NULL, kategori_id INTEGER NOT NULL, dompet_id INTEGER NOT NULL, keterangan TEXT, waktu INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE budget(id INTEGER PRIMARY KEY AUTOINCREMENT, kategori_id INTEGER NOT NULL, batas INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE hutang(id INTEGER PRIMARY KEY AUTOINCREMENT, jenis INTEGER NOT NULL, nama TEXT NOT NULL, nominal INTEGER NOT NULL, terbayar INTEGER NOT NULL DEFAULT 0, keterangan TEXT, jatuh_tempo INTEGER NOT NULL DEFAULT 0, waktu INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE tagihan(id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, nominal INTEGER NOT NULL, hari_ke INTEGER NOT NULL, terakhir_dicatat INTEGER NOT NULL DEFAULT 0)");
 
         seedKategori(db);
         seedDompet(db);
+    }
+
+    @Override
+    public void onUpgrade(SQLiteDatabase db, int oldV, int newV) {
+        onCreate(db); // sederhana: buat ulang tabel jika belum ada
     }
 
     private void seedKategori(SQLiteDatabase db) {
@@ -70,11 +79,6 @@ public class DbHelper extends SQLiteOpenHelper {
             cv.put("saldo_awal", Long.parseLong(row[1]));
             db.insert("dompet", null, cv);
         }
-    }
-
-    @Override
-    public void onUpgrade(SQLiteDatabase db, int oldV, int newV) {
-        // v1: belum ada migrasi
     }
 
     // ===== Transaksi =====
@@ -113,7 +117,6 @@ public class DbHelper extends SQLiteOpenHelper {
         return out;
     }
 
-    /** Total saldo semua dompet: saldo awal + masuk - keluar. */
     public long totalSaldo() {
         long total = 0;
         for (Dompet d : semuaDompet()) total += saldoDompet(d);
@@ -129,20 +132,12 @@ public class DbHelper extends SQLiteOpenHelper {
         return d.saldoAwal + delta;
     }
 
-    /** Total masuk/keluar bulan berjalan. index 0 = masuk, 1 = keluar. */
+    /** index 0 = masuk, 1 = keluar, bulan berjalan. */
     public long[] totalBulanIni() {
-        Calendar cal = Calendar.getInstance();
-        cal.set(Calendar.DAY_OF_MONTH, 1);
-        cal.set(Calendar.HOUR_OF_DAY, 0);
-        cal.set(Calendar.MINUTE, 0);
-        cal.set(Calendar.SECOND, 0);
-        cal.set(Calendar.MILLISECOND, 0);
-        long awal = cal.getTimeInMillis();
-
         long[] out = new long[2];
         Cursor c = getReadableDatabase().rawQuery(
             "SELECT jenis, COALESCE(SUM(nominal),0) FROM transaksi WHERE waktu>=? GROUP BY jenis",
-            new String[]{String.valueOf(awal)});
+            new String[]{String.valueOf(awalBulan())});
         try {
             while (c.moveToNext()) {
                 if (c.getInt(0) == JENIS_MASUK) out[0] = c.getLong(1);
@@ -152,6 +147,35 @@ public class DbHelper extends SQLiteOpenHelper {
             c.close();
         }
         return out;
+    }
+
+    public long totalKeluarBulanLalu(int i) {
+        Calendar awal = Calendar.getInstance();
+        awal.add(Calendar.MONTH, -i);
+        awal.set(Calendar.DAY_OF_MONTH, 1);
+        nol(awal);
+        Calendar akhir = (Calendar) awal.clone();
+        akhir.add(Calendar.MONTH, 1);
+        Cursor c = getReadableDatabase().rawQuery(
+            "SELECT COALESCE(SUM(nominal),0) FROM transaksi WHERE jenis=0 AND waktu>=? AND waktu<?",
+            new String[]{String.valueOf(awal.getTimeInMillis()), String.valueOf(akhir.getTimeInMillis())});
+        long out = 0;
+        try { if (c.moveToFirst()) out = c.getLong(0); } finally { c.close(); }
+        return out;
+    }
+
+    private static long awalBulan() {
+        Calendar cal = Calendar.getInstance();
+        cal.set(Calendar.DAY_OF_MONTH, 1);
+        nol(cal);
+        return cal.getTimeInMillis();
+    }
+
+    private static void nol(Calendar cal) {
+        cal.set(Calendar.HOUR_OF_DAY, 0);
+        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
     }
 
     // ===== Kategori =====
@@ -203,5 +227,121 @@ public class DbHelper extends SQLiteOpenHelper {
             c.close();
         }
         return new Dompet(0, "?", 0);
+    }
+
+    // ===== Budget =====
+
+    public List<Budget> semuaBudget() {
+        List<Budget> out = new ArrayList<>();
+        Cursor c = getReadableDatabase().rawQuery("SELECT id, kategori_id, batas FROM budget ORDER BY id", null);
+        try {
+            while (c.moveToNext()) out.add(new Budget(c.getLong(0), c.getLong(1), c.getLong(2)));
+        } finally {
+            c.close();
+        }
+        return out;
+    }
+
+    public void simpanBudget(long kategoriId, long batas) {
+        SQLiteDatabase db = getWritableDatabase();
+        if (batas <= 0) {
+            db.delete("budget", "kategori_id=?", new String[]{String.valueOf(kategoriId)});
+            return;
+        }
+        ContentValues cv = new ContentValues();
+        cv.put("kategori_id", kategoriId);
+        cv.put("batas", batas);
+        long ada = 0;
+        Cursor c = db.rawQuery("SELECT id FROM budget WHERE kategori_id=?", new String[]{String.valueOf(kategoriId)});
+        try { if (c.moveToFirst()) ada = c.getLong(0); } finally { c.close(); }
+        if (ada > 0) db.update("budget", cv, "id=?", new String[]{String.valueOf(ada)});
+        else db.insert("budget", null, cv);
+    }
+
+    /** Pengeluaran bulan ini per kategori: kategoriId -> total. */
+    public HashMap<Long, Long> pengeluaranPerKategoriBulanIni() {
+        HashMap<Long, Long> out = new HashMap<>();
+        Cursor c = getReadableDatabase().rawQuery(
+            "SELECT kategori_id, COALESCE(SUM(nominal),0) FROM transaksi WHERE jenis=0 AND waktu>=? GROUP BY kategori_id",
+            new String[]{String.valueOf(awalBulan())});
+        try {
+            while (c.moveToNext()) out.put(c.getLong(0), c.getLong(1));
+        } finally {
+            c.close();
+        }
+        return out;
+    }
+
+    // ===== Hutang / Piutang =====
+
+    public List<Hutang> semuaHutang() {
+        List<Hutang> out = new ArrayList<>();
+        Cursor c = getReadableDatabase().rawQuery(
+            "SELECT id, jenis, nama, nominal, terbayar, keterangan, jatuh_tempo, waktu FROM hutang ORDER BY waktu DESC", null);
+        try {
+            while (c.moveToNext()) {
+                out.add(new Hutang(c.getLong(0), c.getInt(1), c.getString(2), c.getLong(3),
+                    c.getLong(4), c.getString(5), c.getLong(6), c.getLong(7)));
+            }
+        } finally {
+            c.close();
+        }
+        return out;
+    }
+
+    public long tambahHutang(int jenis, String nama, long nominal, String keterangan, long jatuhTempo) {
+        ContentValues cv = new ContentValues();
+        cv.put("jenis", jenis);
+        cv.put("nama", nama);
+        cv.put("nominal", nominal);
+        cv.put("terbayar", 0);
+        cv.put("keterangan", keterangan == null ? "" : keterangan);
+        cv.put("jatuh_tempo", jatuhTempo);
+        cv.put("waktu", System.currentTimeMillis());
+        return getWritableDatabase().insert("hutang", null, cv);
+    }
+
+    public void bayarHutang(long id, long jumlah) {
+        getWritableDatabase().execSQL("UPDATE hutang SET terbayar = MIN(terbayar + ?, nominal) WHERE id=?",
+            new Object[]{jumlah, id});
+    }
+
+    public void hapusHutang(long id) {
+        getWritableDatabase().delete("hutang", "id=?", new String[]{String.valueOf(id)});
+    }
+
+    // ===== Tagihan rutin =====
+
+    public List<Tagihan> semuaTagihan() {
+        List<Tagihan> out = new ArrayList<>();
+        Cursor c = getReadableDatabase().rawQuery(
+            "SELECT id, nama, nominal, hari_ke, terakhir_dicatat FROM tagihan ORDER BY hari_ke", null);
+        try {
+            while (c.moveToNext()) {
+                out.add(new Tagihan(c.getLong(0), c.getString(1), c.getLong(2), c.getInt(3), c.getLong(4)));
+            }
+        } finally {
+            c.close();
+        }
+        return out;
+    }
+
+    public long tambahTagihan(String nama, long nominal, int hariKe) {
+        ContentValues cv = new ContentValues();
+        cv.put("nama", nama);
+        cv.put("nominal", nominal);
+        cv.put("hari_ke", hariKe);
+        cv.put("terakhir_dicatat", 0);
+        return getWritableDatabase().insert("tagihan", null, cv);
+    }
+
+    public void tandaiTagihanTercatat(long id) {
+        ContentValues cv = new ContentValues();
+        cv.put("terakhir_dicatat", System.currentTimeMillis());
+        getWritableDatabase().update("tagihan", cv, "id=?", new String[]{String.valueOf(id)});
+    }
+
+    public void hapusTagihan(long id) {
+        getWritableDatabase().delete("tagihan", "id=?", new String[]{String.valueOf(id)});
     }
 }

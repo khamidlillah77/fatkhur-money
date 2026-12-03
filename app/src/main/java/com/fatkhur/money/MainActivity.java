@@ -1,41 +1,62 @@
 package com.fatkhur.money;
 
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
-import android.view.View;
-import android.widget.TextView;
-import android.widget.Toast;
 
-import androidx.appcompat.app.AlertDialog;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
+import androidx.fragment.app.Fragment;
+import androidx.viewpager2.adapter.FragmentStateAdapter;
+import androidx.viewpager2.widget.ViewPager2;
 
 import com.fatkhur.money.widget.WidgetUpdater;
+import com.google.android.material.bottomnavigation.BottomNavigationView;
 
-import java.util.List;
+public class MainActivity extends AppCompatActivity {
 
-public class MainActivity extends AppCompatActivity implements TransaksiAdapter.OnLongClick {
-
-    private DbHelper db;
-    private TransaksiAdapter adapter;
-    private TextView tvSaldo, tvMasuk, tvKeluar, tvKosong;
+    private ViewPager2 pager;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        PinHelper.kunciJikaAda(this, this::init);
+    }
+
+    private void init() {
         setContentView(R.layout.activity_main);
 
-        db = DbHelper.get(this);
-        tvSaldo = findViewById(R.id.tv_saldo);
-        tvMasuk = findViewById(R.id.tv_masuk_bulan);
-        tvKeluar = findViewById(R.id.tv_keluar_bulan);
-        tvKosong = findViewById(R.id.tv_kosong);
-        RecyclerView rv = findViewById(R.id.rv_transaksi);
+        pager = findViewById(R.id.pager);
+        pager.setAdapter(new FragmentStateAdapter(this) {
+            @NonNull
+            @Override
+            public Fragment createFragment(int position) {
+                switch (position) {
+                    case 1: return new LaporanFragment();
+                    case 2: return new ToolsFragment();
+                    case 3: return new LainnyaFragment();
+                    default: return new BerandaFragment();
+                }
+            }
 
-        adapter = new TransaksiAdapter(db, this);
-        rv.setLayoutManager(new LinearLayoutManager(this));
-        rv.setAdapter(adapter);
+            @Override
+            public int getItemCount() {
+                return 4;
+            }
+        });
+        pager.setUserInputEnabled(false);
+        pager.setOffscreenPageLimit(4);
+
+        BottomNavigationView nav = findViewById(R.id.bottom_nav);
+        nav.setOnItemSelectedListener(item -> {
+            int id = item.getItemId();
+            if (id == R.id.nav_laporan) pager.setCurrentItem(1, false);
+            else if (id == R.id.nav_tools) pager.setCurrentItem(2, false);
+            else if (id == R.id.nav_lainnya) pager.setCurrentItem(3, false);
+            else pager.setCurrentItem(0, false);
+            return true;
+        });
 
         findViewById(R.id.fab_tambah).setOnClickListener(v ->
             startActivity(new Intent(this, TambahTransaksiActivity.class)));
@@ -44,36 +65,16 @@ public class MainActivity extends AppCompatActivity implements TransaksiAdapter.
     }
 
     @Override
-    protected void onResume() {
-        super.onResume();
-        refresh();
-    }
-
-    private void refresh() {
-        tvSaldo.setText(Util.rupiah(db.totalSaldo()));
-        long[] bulan = db.totalBulanIni();
-        tvMasuk.setText("▲ " + Util.rupiah(bulan[0]));
-        tvKeluar.setText("▼ " + Util.rupiah(bulan[1]));
-
-        List<Transaksi> list = db.semuaTransaksi();
-        adapter.submit(list);
-        boolean kosong = list.isEmpty();
-        tvKosong.setVisibility(kosong ? View.VISIBLE : View.GONE);
-        findViewById(R.id.rv_transaksi).setVisibility(kosong ? View.GONE : View.VISIBLE);
-    }
-
-    @Override
-    public void onHapus(Transaksi t) {
-        new AlertDialog.Builder(this)
-            .setTitle("Hapus transaksi")
-            .setMessage(Util.rupiah(t.nominal) + " — " + t.keterangan)
-            .setPositiveButton("Hapus", (d, w) -> {
-                db.hapusTransaksi(t.id);
-                refresh();
-                WidgetUpdater.updateAll(this);
-                Toast.makeText(this, "Transaksi dihapus", Toast.LENGTH_SHORT).show();
-            })
-            .setNegativeButton("Batal", null)
-            .show();
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        if (requestCode == 9001) {
+            ExportHelper.tulisCsv(this, uri);
+        } else if (requestCode == 9002) {
+            ExportHelper.tulisBackup(this, uri);
+        } else if (requestCode == 9003) {
+            ExportHelper.bacaBackup(this, uri);
+        }
     }
 }

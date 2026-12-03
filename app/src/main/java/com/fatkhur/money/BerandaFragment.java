@@ -1,0 +1,70 @@
+package com.fatkhur.money;
+
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.fragment.app.Fragment;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.fatkhur.money.widget.WidgetUpdater;
+
+import java.util.List;
+
+public class BerandaFragment extends Fragment implements TransaksiAdapter.OnLongClick {
+
+    private DbHelper db;
+    private TransaksiAdapter adapter;
+
+    @Override
+    public View onCreateView(@NonNull LayoutInflater inf, ViewGroup vg, Bundle s) {
+        return inf.inflate(R.layout.page_beranda, vg, false);
+    }
+
+    @Override
+    public void onViewCreated(View v, Bundle s) {
+        db = DbHelper.get(requireContext());
+        adapter = new TransaksiAdapter(db, this);
+        RecyclerView rv = v.findViewById(R.id.rv_transaksi);
+        rv.setLayoutManager(new LinearLayoutManager(requireContext()));
+        rv.setAdapter(adapter);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (getView() == null) return;
+        TextView saldo = getView().findViewById(R.id.tv_saldo);
+        TextView masuk = getView().findViewById(R.id.tv_masuk_bulan);
+        TextView keluar = getView().findViewById(R.id.tv_keluar_bulan);
+
+        saldo.setText(Util.rupiah(db.totalSaldo()));
+        long[] b = db.totalBulanIni();
+        masuk.setText(Util.rupiah(b[0]));
+        keluar.setText(Util.rupiah(b[1]));
+
+        List<Transaksi> list = db.semuaTransaksi();
+        adapter.submit(list);
+        boolean kosong = list.isEmpty();
+        getView().findViewById(R.id.tv_kosong).setVisibility(kosong ? View.VISIBLE : View.GONE);
+        getView().findViewById(R.id.rv_transaksi).setVisibility(kosong ? View.GONE : View.VISIBLE);
+    }
+
+    @Override
+    public void onHapus(Transaksi t) {
+        new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+            .setTitle("Hapus transaksi")
+            .setMessage(Util.rupiah(t.nominal) + " — " + t.keterangan)
+            .setPositiveButton("Hapus", (d, w) -> {
+                db.hapusTransaksi(t.id);
+                onResume();
+                WidgetUpdater.updateAll(requireContext());
+            })
+            .setNegativeButton("Batal", null)
+            .show();
+    }
+}

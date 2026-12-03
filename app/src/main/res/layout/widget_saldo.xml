@@ -2,61 +2,80 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/widget_bg"
+    android:background="@drawable/widget_bg_round"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:padding="14dp">
 
     <TextView
-        android:id="@+id/w_saldo_label"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Total Saldo"
+        android:text="TOTAL SALDO"
         android:textColor="@color/widget_muted"
-        android:textSize="11sp" />
+        android:textSize="10sp"
+        android:letterSpacing="0.08" />
 
     <TextView
         android:id="@+id/w_saldo"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
         android:text="Rp 0"
         android:textColor="@color/widget_text"
-        android:textSize="20sp"
+        android:textSize="22sp"
         android:textStyle="bold" />
 
     <TextView
         android:id="@+id/w_keluar_bulan"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Keluar bulan ini: Rp 0"
-        android:textColor="@color/widget_muted"
-        android:textSize="11sp"
-        android:layout_marginTop="2dp" />
+        android:layout_marginTop="3dp"
+        android:text="▼ Keluar bulan ini: Rp 0"
+        android:textColor="@color/widget_expense"
+        android:textSize="11sp" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:layout_marginTop="8dp">
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal">
 
-        <Button
+        <LinearLayout
             android:id="@+id/btn_keluar"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginEnd="6dp"
-            android:backgroundTint="@color/expense_bg"
-            android:text="− Keluar"
-            android:textColor="@color/widget_text"
-            style="@style/Widget.Material3.Button" />
+            android:background="@drawable/widget_btn_keluar"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="9dp">
 
-        <Button
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="− Keluar"
+                android:textColor="@color/widget_expense"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/btn_masuk"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:backgroundTint="@color/income_bg"
-            android:text="+ Masuk"
-            android:textColor="@color/widget_text"
-            style="@style/Widget.Material3.Button" />
+            android:background="@drawable/widget_btn_masuk"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="9dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="+ Masuk"
+                android:textColor="@color/widget_income"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

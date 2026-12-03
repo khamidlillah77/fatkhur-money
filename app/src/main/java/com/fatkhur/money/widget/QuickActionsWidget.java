@@ -24,10 +24,14 @@ public class QuickActionsWidget extends AppWidgetProvider {
     }
 
     static PendingIntent buka(Context ctx, int jenis) {
+        return buka(ctx, jenis, jenis);
+    }
+
+    static PendingIntent buka(Context ctx, int jenis, int requestCode) {
         Intent i = new Intent(ctx, QuickInputActivity.class);
         i.putExtra(QuickInputActivity.EXTRA_JENIS, jenis);
         i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        return PendingIntent.getActivity(ctx, jenis, i,
+        return PendingIntent.getActivity(ctx, requestCode, i,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 }

@@ -1,16 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#4F46E5</color>
-    <color name="primary_dark">#3730A3</color>
-    <color name="background">#12141C</color>
-    <color name="surface">#1E2230</color>
-    <color name="on_surface">#E8E8EE</color>
-    <color name="muted">#9AA0B0</color>
-    <color name="income">#34D399</color>
-    <color name="expense">#F87171</color>
-    <color name="expense_bg">#7F1D1D</color>
-    <color name="income_bg">#064E3B</color>
-    <color name="widget_bg">#E21E2230</color>
+    <color name="primary">#6C5CE7</color>
+    <color name="primary_dark">#4834D4</color>
+    <color name="accent">#00CEC9</color>
+    <color name="background">#0D0F1A</color>
+    <color name="surface">#161A2B</color>
+    <color name="surface2">#1E2337</color>
+    <color name="on_surface">#EEF0F8</color>
+    <color name="muted">#8B90A8</color>
+    <color name="income">#2ECC9A</color>
+    <color name="expense">#FF6B6B</color>
+    <color name="expense_bg">#3D1F2B</color>
+    <color name="income_bg">#16332B</color>
+    <color name="widget_bg">#E6161A2B</color>
+    <color name="widget_surface">#E61E2337</color>
     <color name="widget_text">#FFFFFFFF</color>
-    <color name="widget_muted">#B3FFFFFF</color>
+    <color name="widget_muted">#99FFFFFF</color>
+    <color name="widget_income">#2ECC9A</color>
+    <color name="widget_expense">#FF6B6B</color>
 </resources>

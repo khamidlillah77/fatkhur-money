@@ -5,6 +5,9 @@
         <item name="android:colorBackground">@color/background</item>
         <item name="colorSurface">@color/surface</item>
         <item name="colorOnSurface">@color/on_surface</item>
+        <item name="android:statusBarColor">@color/background</item>
+        <item name="android:navigationBarColor">@color/background</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 
     <style name="Theme.FatkhurMoney.Dialog" parent="Theme.Material3.Dark.Dialog">
@@ -12,5 +15,14 @@
         <item name="android:colorBackground">@color/background</item>
         <item name="colorSurface">@color/surface</item>
         <item name="colorOnSurface">@color/on_surface</item>
+    </style>
+
+    <style name="Kartu" parent="">
+        <item name="android:background">@drawable/bg_kartu</item>
+    </style>
+
+    <style name="TombolAksi" parent="Widget.Material3.Button">
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0</item>
     </style>
 </resources>
