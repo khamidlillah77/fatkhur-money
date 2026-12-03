@@ -1,5 +1,6 @@
 package com.fatkhur.money;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -15,7 +16,7 @@ import com.fatkhur.money.widget.WidgetUpdater;
 
 import java.util.List;
 
-public class BerandaFragment extends Fragment implements TransaksiAdapter.OnLongClick {
+public class BerandaFragment extends Fragment implements TransaksiAdapter.OnLongClick, TransaksiAdapter.OnClick {
 
     private DbHelper db;
     private TransaksiAdapter adapter;
@@ -28,7 +29,7 @@ public class BerandaFragment extends Fragment implements TransaksiAdapter.OnLong
     @Override
     public void onViewCreated(View v, Bundle s) {
         db = DbHelper.get(requireContext());
-        adapter = new TransaksiAdapter(db, this);
+        adapter = new TransaksiAdapter(db, this, this);
         RecyclerView rv = v.findViewById(R.id.rv_transaksi);
         rv.setLayoutManager(new LinearLayoutManager(requireContext()));
         rv.setAdapter(adapter);
@@ -52,6 +53,21 @@ public class BerandaFragment extends Fragment implements TransaksiAdapter.OnLong
         boolean kosong = list.isEmpty();
         getView().findViewById(R.id.tv_kosong).setVisibility(kosong ? View.VISIBLE : View.GONE);
         getView().findViewById(R.id.rv_transaksi).setVisibility(kosong ? View.GONE : View.VISIBLE);
+    }
+
+    @Override
+    public void onPilih(Transaksi t) {
+        if (!isAdded()) return;
+        new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+            .setTitle(Util.rupiah(t.nominal))
+            .setMessage(t.keterangan.isEmpty() ? "(tanpa keterangan)" : t.keterangan)
+            .setPositiveButton("Edit", (d, w) -> {
+                Intent i = new Intent(requireContext(), TambahTransaksiActivity.class);
+                i.putExtra(TambahTransaksiActivity.EXTRA_ID, t.id);
+                startActivity(i);
+            })
+            .setNegativeButton("Tutup", null)
+            .show();
     }
 
     @Override

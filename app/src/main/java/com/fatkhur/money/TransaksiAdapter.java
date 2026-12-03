@@ -17,13 +17,23 @@ public class TransaksiAdapter extends RecyclerView.Adapter<TransaksiAdapter.Hold
         void onHapus(Transaksi t);
     }
 
+    public interface OnClick {
+        void onPilih(Transaksi t);
+    }
+
     private final List<Transaksi> data = new ArrayList<>();
     private final DbHelper db;
     private final OnLongClick listener;
+    private final OnClick onClick;
 
     public TransaksiAdapter(DbHelper db, OnLongClick listener) {
+        this(db, listener, null);
+    }
+
+    public TransaksiAdapter(DbHelper db, OnLongClick listener, OnClick onClick) {
         this.db = db;
         this.listener = listener;
+        this.onClick = onClick;
     }
 
     public void submit(List<Transaksi> list) {
@@ -57,6 +67,9 @@ public class TransaksiAdapter extends RecyclerView.Adapter<TransaksiAdapter.Hold
             listener.onHapus(t);
             return true;
         });
+        if (onClick != null) {
+            h.itemView.setOnClickListener(v -> onClick.onPilih(t));
+        }
     }
 
     @Override

@@ -39,6 +39,13 @@ public class ChipAdapter<T> extends RecyclerView.Adapter<ChipAdapter.Holder> {
         notifyDataSetChanged();
     }
 
+    public void submitAt(List<T> list, int idx) {
+        data.clear();
+        data.addAll(list);
+        selected = Math.max(0, Math.min(idx, data.size() - 1));
+        notifyDataSetChanged();
+    }
+
     public T selected() {
         if (selected < data.size()) return data.get(selected);
         return null;

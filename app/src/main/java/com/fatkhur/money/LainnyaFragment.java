@@ -44,6 +44,9 @@ public class LainnyaFragment extends Fragment {
         v.findViewById(R.id.btn_backup).setOnClickListener(x -> ExportHelper.backup(requireContext()));
         v.findViewById(R.id.btn_restore).setOnClickListener(x -> ExportHelper.restore(requireContext()));
         v.findViewById(R.id.btn_export_csv2).setOnClickListener(x -> ExportHelper.exportCsv(requireContext()));
+        v.findViewById(R.id.btn_transfer).setOnClickListener(x -> dialogTransfer());
+        v.findViewById(R.id.btn_kelola_dompet).setOnClickListener(x -> dialogKelolaDompet());
+        v.findViewById(R.id.btn_kelola_kategori).setOnClickListener(x -> dialogKelolaKategori());
 
         TextView tv = v.findViewById(R.id.tv_versi);
         tv.setText("Fatkhur Money v" + BuildConfig.VERSION_NAME);
@@ -55,7 +58,188 @@ public class LainnyaFragment extends Fragment {
         adapter.submit(db.semuaHutang());
     }
 
+    /** Transfer uang antar dompet: catat keluar dari dompet A + masuk ke dompet B. */
+    private void dialogTransfer() {
+        if (!isAdded()) return;
+        List<Dompet> dompet = db.semuaDompet();
+        if (dompet.size() < 2) {
+            Toast.makeText(requireContext(), "Butuh minimal 2 dompet", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] nama = new String[dompet.size()];
+        for (int i = 0; i < dompet.size(); i++) nama[i] = "👛 " + dompet.get(i).nama;
+
+        new AlertDialog.Builder(requireContext())
+            .setTitle("1/3 — Dari dompet mana?")
+            .setItems(nama, (d1, w1) -> new AlertDialog.Builder(requireContext())
+                .setTitle("2/3 — Ke dompet mana?")
+                .setItems(nama, (d2, w2) -> {
+                    if (w1 == w2) { Toast.makeText(requireContext(), "Dompet asal & tujuan sama", Toast.LENGTH_SHORT).show(); return; }
+                    EditText et = new EditText(requireContext());
+                    et.setHint("Nominal transfer");
+                    et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+                    new AlertDialog.Builder(requireContext())
+                        .setTitle("3/3 — Berapa nominal?")
+                        .setView(et)
+                        .setPositiveButton("Transfer", (d3, w3) -> {
+                            try {
+                                long n = Long.parseLong(et.getText().toString().trim());
+                                if (n <= 0) return;
+                                long katKeluar = kategoriTransferKeluar();
+                                long katMasuk = kategoriTransferMasuk();
+                                db.tambahTransaksi(DbHelper.JENIS_KELUAR, n, katKeluar, dompet.get(w1).id, "Transfer ke " + dompet.get(w2).nama);
+                                db.tambahTransaksi(DbHelper.JENIS_MASUK, n, katMasuk, dompet.get(w2).id, "Transfer dari " + dompet.get(w1).nama);
+                                WidgetUpdater.updateAll(requireContext());
+                                Toast.makeText(requireContext(), "Transfer " + Util.rupiah(n), Toast.LENGTH_SHORT).show();
+                            } catch (NumberFormatException e) {
+                                Toast.makeText(requireContext(), "Nominal tidak valid", Toast.LENGTH_SHORT).show();
+                            }
+                        })
+                        .setNegativeButton("Batal", null)
+                        .show();
+                })
+                .setNegativeButton("Batal", null)
+                .show())
+            .setNegativeButton("Batal", null)
+            .show();
+    }
+
+    private long kategoriTransferKeluar() {
+        List<Kategori> l = db.kategoriByJenis(DbHelper.JENIS_KELUAR);
+        for (Kategori k : l) if (k.nama.toLowerCase().contains("transfer")) return k.id;
+        long id = db.tambahKategori("Transfer", "↔", DbHelper.JENIS_KELUAR);
+        return id;
+    }
+
+    private long kategoriTransferMasuk() {
+        List<Kategori> l = db.kategoriByJenis(DbHelper.JENIS_MASUK);
+        for (Kategori k : l) if (k.nama.toLowerCase().contains("transfer")) return k.id;
+        return db.tambahKategori("Transfer", "↔", DbHelper.JENIS_MASUK);
+    }
+
+    private void dialogKelolaDompet() {
+        if (!isAdded()) return;
+        List<Dompet> dompet = db.semuaDompet();
+        String[] nama = new String[dompet.size()];
+        for (int i = 0; i < dompet.size(); i++) nama[i] = "👛 " + dompet.get(i).nama + " — " + Util.rupiah(db.saldoDompet(dompet.get(i)));
+
+        new AlertDialog.Builder(requireContext())
+            .setTitle("Kelola Dompet")
+            .setItems(nama, (d, w) -> dialogEditDompet(dompet.get(w)))
+            .setPositiveButton("+ Dompet Baru", (d, w) -> dialogEditDompet(null))
+            .setNeutralButton("Tutup", null)
+            .show();
+    }
+
+    private void dialogEditDompet(Dompet d) {
+        if (!isAdded()) return;
+        View v = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_dompet, null, false);
+        EditText nama = v.findViewById(R.id.et_d_nama);
+        EditText saldo = v.findViewById(R.id.et_d_saldo);
+
+        if (d != null) {
+            ((TextView) v.findViewById(R.id.tv_d_judul)).setText("Edit Dompet");
+            nama.setText(d.nama);
+            saldo.setText(String.valueOf(d.saldoAwal));
+        }
+
+        new AlertDialog.Builder(requireContext())
+            .setView(v)
+            .setPositiveButton("Simpan", (dg, w) -> {
+                try {
+                    String n = nama.getText().toString().trim();
+                    long s = Long.parseLong(saldo.getText().toString().trim());
+                    if (n.isEmpty()) { Toast.makeText(requireContext(), "Nama kosong", Toast.LENGTH_SHORT).show(); return; }
+                    if (d == null) db.tambahDompet(n, s);
+                    else db.ubahDompet(d.id, n, s);
+                    adapter.submit(db.semuaHutang());
+                } catch (NumberFormatException e) {
+                    Toast.makeText(requireContext(), "Saldo tidak valid", Toast.LENGTH_SHORT).show();
+                }
+            })
+            .setNegativeButton("Batal", null)
+            .setNeutralButton(d == null ? null : "Hapus", (dg, w) -> {
+                db.hapusDompet(d.id);
+                adapter.submit(db.semuaHutang());
+            })
+            .show();
+    }
+
+    private void dialogKelolaKategori() {
+        if (!isAdded()) return;
+        String[] jenisLabel = {"Pengeluaran", "Pemasukan"};
+        new AlertDialog.Builder(requireContext())
+            .setTitle("Kelola Kategori")
+            .setItems(jenisLabel, (d, w) -> daftarKategori(w))
+            .setNeutralButton("Tutup", null)
+            .show();
+    }
+
+    private void daftarKategori(int jenis) {
+        if (!isAdded()) return;
+        List<Kategori> kat = db.kategoriByJenis(jenis);
+        String[] nama = new String[kat.size()];
+        for (int i = 0; i < kat.size(); i++) nama[i] = kat.get(i).ikon + " " + kat.get(i).nama;
+
+        new AlertDialog.Builder(requireContext())
+            .setTitle("Kategori " + (jenis == 0 ? "Pengeluaran" : "Pemasukan"))
+            .setItems(nama, (d, w) -> dialogEditKategori(kat.get(w)))
+            .setPositiveButton("+ Kategori Baru", (d, w) -> dialogEditKategori(null, jenis))
+            .setNeutralButton("Tutup", null)
+            .show();
+    }
+
+    private void dialogEditKategori(Kategori k, int jenisBaru) {
+        if (k == null) {
+            if (!isAdded()) return;
+            List<Kategori> ikons = db.kategoriByJenis(DbHelper.JENIS_KELUAR);
+            EditText et = new EditText(requireContext());
+            et.setHint("Nama kategori");
+            new AlertDialog.Builder(requireContext())
+                .setTitle("Kategori Baru")
+                .setView(et)
+                .setPositiveButton("Simpan", (d, w) -> {
+                    String n = et.getText().toString().trim();
+                    if (!n.isEmpty()) {
+                        db.tambahKategori(n, "🏷️", jenisBaru);
+                        Toast.makeText(requireContext(), "Kategori ditambah", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Batal", null)
+                .show();
+            return;
+        }
+        dialogEditKategori(k);
+    }
+
+    private void dialogEditKategori(Kategori k) {
+        if (!isAdded()) return;
+        View v = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_dompet, null, false);
+        EditText nama = v.findViewById(R.id.et_d_nama);
+        EditText saldo = v.findViewById(R.id.et_d_saldo);
+        ((TextView) v.findViewById(R.id.tv_d_judul)).setText("Edit Kategori: " + k.ikon + " " + k.nama);
+        nama.setText(k.nama);
+        saldo.setVisibility(View.GONE);
+
+        new AlertDialog.Builder(requireContext())
+            .setView(v)
+            .setPositiveButton("Simpan", (dg, w) -> {
+                String n = nama.getText().toString().trim();
+                if (!n.isEmpty()) {
+                    db.ubahKategori(k.id, n, k.ikon);
+                    Toast.makeText(requireContext(), "Diubah", Toast.LENGTH_SHORT).show();
+                }
+            })
+            .setNegativeButton("Batal", null)
+            .setNeutralButton("Hapus", (dg, w) -> {
+                db.hapusKategori(k.id);
+                Toast.makeText(requireContext(), "Kategori dihapus", Toast.LENGTH_SHORT).show();
+            })
+            .show();
+    }
+
     private void dialogHutang(int jenis) {
+        if (!isAdded()) return;
         View v = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_hutang, null, false);
         EditText nama = v.findViewById(R.id.et_h_nama);
         EditText nominal = v.findViewById(R.id.et_h_nominal);

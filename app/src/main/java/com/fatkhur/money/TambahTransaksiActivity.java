@@ -16,10 +16,13 @@ import java.util.List;
 
 public class TambahTransaksiActivity extends AppCompatActivity {
 
+    public static final String EXTRA_ID = "id_edit";
+
     private DbHelper db;
     private ChipAdapter<Kategori> kategoriAdapter;
     private ChipAdapter<Dompet> dompetAdapter;
     private int jenis = DbHelper.JENIS_KELUAR;
+    private long idEdit = -1;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -27,10 +30,15 @@ public class TambahTransaksiActivity extends AppCompatActivity {
         setContentView(R.layout.activity_tambah);
 
         db = DbHelper.get(this);
+        idEdit = getIntent().getLongExtra(EXTRA_ID, -1);
+
+        Transaksi lama = idEdit > 0 ? db.transaksiById(idEdit) : null;
+        if (lama != null) jenis = lama.jenis;
 
         TabLayout tabs = findViewById(R.id.tabs_jenis);
         tabs.addTab(tabs.newTab().setText("Pengeluaran"));
         tabs.addTab(tabs.newTab().setText("Pemasukan"));
+        tabs.selectTab(tabs.getTabAt(jenis));
         tabs.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
             @Override public void onTabSelected(TabLayout.Tab tab) {
                 jenis = tab.getPosition();
@@ -57,6 +65,28 @@ public class TambahTransaksiActivity extends AppCompatActivity {
 
         muatKategori();
         dompetAdapter.submit(db.semuaDompet());
+
+        if (lama != null) {
+            setTitle("Edit Transaksi");
+            ((android.widget.EditText) findViewById(R.id.et_nominal)).setText(String.valueOf(lama.nominal));
+            ((android.widget.EditText) findViewById(R.id.et_keterangan)).setText(lama.keterangan);
+            pilihKategori(lama.kategoriId);
+            pilihDompet(lama.dompetId);
+        }
+    }
+
+    private void pilihKategori(long id) {
+        List<Kategori> l = db.kategoriByJenis(jenis);
+        int idx = 0;
+        for (int i = 0; i < l.size(); i++) if (l.get(i).id == id) idx = i;
+        kategoriAdapter.submitAt(l, idx);
+    }
+
+    private void pilihDompet(long id) {
+        List<Dompet> l = db.semuaDompet();
+        int idx = 0;
+        for (int i = 0; i < l.size(); i++) if (l.get(i).id == id) idx = i;
+        dompetAdapter.submitAt(l, idx);
     }
 
     private void muatKategori() {
@@ -90,9 +120,14 @@ public class TambahTransaksiActivity extends AppCompatActivity {
         }
         String ket = ((android.widget.EditText) findViewById(R.id.et_keterangan)).getText().toString().trim();
 
-        db.tambahTransaksi(jenis, nominal, k.id, d.id, ket);
+        if (idEdit > 0 && db.transaksiById(idEdit) != null) {
+            db.updateTransaksi(idEdit, jenis, nominal, k.id, d.id, ket);
+            Toast.makeText(this, "Diubah", Toast.LENGTH_SHORT).show();
+        } else {
+            db.tambahTransaksi(jenis, nominal, k.id, d.id, ket);
+            Toast.makeText(this, "Tersimpan", Toast.LENGTH_SHORT).show();
+        }
         WidgetUpdater.updateAll(this);
-        Toast.makeText(this, "Tersimpan", Toast.LENGTH_SHORT).show();
         finish();
     }
 }

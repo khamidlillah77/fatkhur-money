@@ -108,6 +108,27 @@ public class DbHelper extends SQLiteOpenHelper {
         getWritableDatabase().delete("transaksi", "id=?", new String[]{String.valueOf(id)});
     }
 
+    public Transaksi transaksiById(long id) {
+        Cursor c = getReadableDatabase().rawQuery("SELECT * FROM transaksi WHERE id=?", new String[]{String.valueOf(id)});
+        try {
+            if (c.moveToFirst()) return new Transaksi(c.getLong(0), c.getInt(1), c.getLong(2),
+                c.getLong(3), c.getLong(4), c.getString(5), c.getLong(6));
+        } finally {
+            c.close();
+        }
+        return null;
+    }
+
+    public void updateTransaksi(long id, int jenis, long nominal, long kategoriId, long dompetId, String keterangan) {
+        ContentValues cv = new ContentValues();
+        cv.put("jenis", jenis);
+        cv.put("nominal", nominal);
+        cv.put("kategori_id", kategoriId);
+        cv.put("dompet_id", dompetId);
+        cv.put("keterangan", keterangan == null ? "" : keterangan);
+        getWritableDatabase().update("transaksi", cv, "id=?", new String[]{String.valueOf(id)});
+    }
+
     public List<Transaksi> semuaTransaksi() {
         return queryTransaksi("SELECT * FROM transaksi ORDER BY waktu DESC, id DESC LIMIT 200", null);
     }
@@ -353,5 +374,44 @@ public class DbHelper extends SQLiteOpenHelper {
 
     public void hapusTagihan(long id) {
         getWritableDatabase().delete("tagihan", "id=?", new String[]{String.valueOf(id)});
+    }
+
+    // ===== Kelola dompet & kategori =====
+
+    public long tambahDompet(String nama, long saldoAwal) {
+        ContentValues cv = new ContentValues();
+        cv.put("nama", nama);
+        cv.put("saldo_awal", saldoAwal);
+        return getWritableDatabase().insert("dompet", null, cv);
+    }
+
+    public void ubahDompet(long id, String nama, long saldoAwal) {
+        ContentValues cv = new ContentValues();
+        cv.put("nama", nama);
+        cv.put("saldo_awal", saldoAwal);
+        getWritableDatabase().update("dompet", cv, "id=?", new String[]{String.valueOf(id)});
+    }
+
+    public void hapusDompet(long id) {
+        getWritableDatabase().delete("dompet", "id=?", new String[]{String.valueOf(id)});
+    }
+
+    public long tambahKategori(String nama, String ikon, int jenis) {
+        ContentValues cv = new ContentValues();
+        cv.put("nama", nama);
+        cv.put("ikon", ikon);
+        cv.put("jenis", jenis);
+        return getWritableDatabase().insert("kategori", null, cv);
+    }
+
+    public void ubahKategori(long id, String nama, String ikon) {
+        ContentValues cv = new ContentValues();
+        cv.put("nama", nama);
+        cv.put("ikon", ikon);
+        getWritableDatabase().update("kategori", cv, "id=?", new String[]{String.valueOf(id)});
+    }
+
+    public void hapusKategori(long id) {
+        getWritableDatabase().delete("kategori", "id=?", new String[]{String.valueOf(id)});
     }
 }

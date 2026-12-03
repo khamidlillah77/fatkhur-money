@@ -14,6 +14,53 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:text="⚡ Aksi Cepat"
+            android:textColor="@color/on_surface"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_kartu"
+            android:orientation="vertical">
+
+            <Button
+                android:id="@+id/btn_transfer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="start|center_vertical"
+                android:padding="16dp"
+                android:text="↔ Transfer Antar Dompet"
+                android:textColor="@color/on_surface" />
+
+            <Button
+                android:id="@+id/btn_kelola_dompet"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="start|center_vertical"
+                android:padding="16dp"
+                android:text="👛 Kelola Dompet"
+                android:textColor="@color/on_surface" />
+
+            <Button
+                android:id="@+id/btn_kelola_kategori"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="start|center_vertical"
+                android:padding="16dp"
+                android:text="🏷️ Kelola Kategori"
+                android:textColor="@color/on_surface" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
             android:text="🤝 Hutang &amp; Piutang"
             android:textColor="@color/on_surface"
             android:textSize="18sp"
@@ -114,7 +161,6 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:gravity="center"
-            android:text="Fatkhur Money v1.2"
             android:textColor="@color/muted"
             android:textSize="11sp" />
     </LinearLayout>
