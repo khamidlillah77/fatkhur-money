@@ -1,7 +1,7 @@
 {
-  "versiTerbaru": "2.2.1",
-  "versionCode": 10,
-  "urlApk": "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.1/FatkhurMoney-v2.2.1.apk",
-  "urlRelease": "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.1",
-  "catatan": "Perbaikan: FAB drag, duplikat kategori/dompet, OCR, teks kepotong. Baru: Kesehatan Keuangan di Beranda + Tanya AI"
+  "versiTerbaru": "2.2.2",
+  "versionCode": 11,
+  "urlApk": "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.2/FatkhurMoney-v2.2.2.apk",
+  "urlRelease": "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.2",
+  "catatan": "Mesin AI tertanam: Tanya AI Keuangan + OCR struk via AI. Plus perbaikan FAB, duplikat, teks kepotong."
 }
