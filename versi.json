@@ -1,7 +1,7 @@
 {
-  "versiTerbaru": "2.2.0",
-  "versionCode": 9,
-  "urlApk": "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.0/FatkhurMoney-v2.2.0.apk",
-  "urlRelease": "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.0",
-  "catatan": "Target Tabungan, Skor Kesehatan Keuangan, Grafik Pemasukan vs Pengeluaran 6 bulan"
+  "versiTerbaru": "2.2.1",
+  "versionCode": 10,
+  "urlApk": "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.1/FatkhurMoney-v2.2.1.apk",
+  "urlRelease": "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.1",
+  "catatan": "Perbaikan: FAB drag, duplikat kategori/dompet, OCR, teks kepotong. Baru: Kesehatan Keuangan di Beranda + Tanya AI"
 }
