@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Fatkhur Money</string>
+    <string name="total_saldo">Total Saldo</string>
+    <string name="masuk_bulan_ini">Masuk bulan ini</string>
+    <string name="keluar_bulan_ini">Keluar bulan ini</string>
+    <string name="tambah_masuk">Masuk</string>
+    <string name="tambah_keluar">Keluar</string>
+    <string name="simpan">Simpan</string>
+    <string name="batal">Batal</string>
+    <string name="nominal">Nominal</string>
+    <string name="keterangan">Keterangan</string>
+    <string name="kategori">Kategori</string>
+    <string name="dompet">Dompet</string>
+    <string name="belum_ada_transaksi">Belum ada transaksi. Tekan + untuk mulai.</string>
+</resources>

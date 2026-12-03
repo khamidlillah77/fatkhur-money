@@ -1,0 +1,1 @@
+# Fatkhur Money proguard rules
