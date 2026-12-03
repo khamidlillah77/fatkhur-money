@@ -27,6 +27,7 @@ public class ToolsFragment extends Fragment {
     private DbHelper db;
     private BudgetAdapter budgetAdapter;
     private TagihanAdapter tagihanAdapter;
+    private TargetAdapter targetAdapter;
 
     @Override
     public View onCreateView(@NonNull LayoutInflater inf, ViewGroup vg, Bundle s) {
@@ -47,8 +48,14 @@ public class ToolsFragment extends Fragment {
         rvT.setLayoutManager(new LinearLayoutManager(requireContext()));
         rvT.setAdapter(tagihanAdapter);
 
+        targetAdapter = new TargetAdapter();
+        RecyclerView rvG = v.findViewById(R.id.rv_target);
+        rvG.setLayoutManager(new LinearLayoutManager(requireContext()));
+        rvG.setAdapter(targetAdapter);
+
         v.findViewById(R.id.btn_tambah_budget).setOnClickListener(x -> dialogBudget());
         v.findViewById(R.id.btn_tambah_tagihan).setOnClickListener(x -> dialogTagihan());
+        v.findViewById(R.id.btn_tambah_target).setOnClickListener(x -> dialogTarget(-1));
     }
 
     @Override
@@ -60,6 +67,7 @@ public class ToolsFragment extends Fragment {
     private void refresh() {
         budgetAdapter.submit(db.semuaBudget(), db.pengeluaranPerKategoriBulanIni());
         tagihanAdapter.submit(db.semuaTagihan());
+        targetAdapter.submit(db.semuaTarget());
     }
 
     private void dialogBudget() {
@@ -273,6 +281,159 @@ public class ToolsFragment extends Fragment {
             sub = v.findViewById(R.id.tv_t_sub);
             nominal = v.findViewById(R.id.tv_t_nominal);
             catat = v.findViewById(R.id.btn_catat);
+        }
+    }
+
+    // ===== Dialog Target =====
+
+    private void dialogTarget(int posisi) {
+        if (!isAdded()) return;
+        EditText etNama = new EditText(requireContext());
+        etNama.setHint("Nama target, contoh: Dana Haji");
+
+        if (posisi >= 0) {
+            Target t = targetAdapter.data.get(posisi);
+            etNama.setText(t.nama);
+        }
+
+        new AlertDialog.Builder(requireContext())
+            .setTitle(posisi >= 0 ? "Ubah nama target" : "Target Tabungan Baru")
+            .setView(etNama)
+            .setPositiveButton("Lanjut", (d, w) -> {
+                String nama = etNama.getText().toString().trim();
+                if (nama.isEmpty()) {
+                    Toast.makeText(requireContext(), "Nama kosong", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                if (posisi >= 0) { dialogSetorKe(targetAdapter.data.get(posisi)); return; }
+                dialogNominalTarget(nama);
+            })
+            .setNegativeButton("Batal", null)
+            .show();
+    }
+
+    private void dialogNominalTarget(String nama) {
+        if (!isAdded()) return;
+        EditText et = new EditText(requireContext());
+        et.setHint("Nominal target, contoh 10000000");
+        et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+
+        new AlertDialog.Builder(requireContext())
+            .setTitle("🎯 " + nama)
+            .setView(et)
+            .setPositiveButton("Simpan", (d, w) -> {
+                try {
+                    long n = Long.parseLong(et.getText().toString().trim());
+                    if (n <= 0) throw new NumberFormatException();
+                    db.tambahTarget(nama, "🎯", n);
+                    refresh();
+                } catch (NumberFormatException e) {
+                    Toast.makeText(requireContext(), "Nominal tidak valid", Toast.LENGTH_SHORT).show();
+                }
+            })
+            .setNegativeButton("Batal", null)
+            .show();
+    }
+
+    private void dialogSetorKe(Target t) {
+        if (!isAdded()) return;
+        EditText et = new EditText(requireContext());
+        et.setHint("Jumlah setor, contoh 500000");
+        et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+
+        new AlertDialog.Builder(requireContext())
+            .setTitle(t.ikon + " " + t.nama + " · terkumpul " + Util.rupiah(t.terkumpul))
+            .setView(et)
+            .setPositiveButton("Setor", (d, w) -> {
+                try {
+                    long n = Long.parseLong(et.getText().toString().trim());
+                    if (n <= 0) throw new NumberFormatException();
+                    db.setorTarget(t.id, n);
+                    WidgetUpdater.updateAll(requireContext());
+                    if (t.terkumpul + n >= t.nominalTarget) {
+                        Toast.makeText(requireContext(), "🎉 Target \"" + t.nama + "\" tercapai!", Toast.LENGTH_LONG).show();
+                    }
+                    refresh();
+                } catch (NumberFormatException e) {
+                    Toast.makeText(requireContext(), "Nominal tidak valid", Toast.LENGTH_SHORT).show();
+                }
+            })
+            .setNeutralButton("Hapus target", (d, w) -> {
+                db.hapusTarget(t.id);
+                refresh();
+            })
+            .setNegativeButton("Batal", null)
+            .show();
+    }
+
+    // ===== Adapter Target =====
+
+    private class TargetAdapter extends RecyclerView.Adapter<ToolsFragment.TargetHolder> {
+        final List<Target> data = new ArrayList<>();
+        private android.content.Context ctx;
+
+        void submit(List<Target> l) {
+            data.clear();
+            data.addAll(l);
+            notifyDataSetChanged();
+        }
+
+        @NonNull
+        @Override
+        public ToolsFragment.TargetHolder onCreateViewHolder(@NonNull ViewGroup p, int vt) {
+            ctx = p.getContext();
+            return new TargetHolder(LayoutInflater.from(ctx).inflate(R.layout.item_target, p, false));
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull ToolsFragment.TargetHolder h, int pos) {
+            Target t = data.get(pos);
+            h.ikon.setText(t.ikon);
+            h.nama.setText(t.nama + (t.selesai ? "  ✅" : ""));
+            h.nilai.setText(Util.rupiah(t.terkumpul) + " / " + Util.rupiah(t.nominalTarget));
+            h.persen.setText(t.persen() + "%");
+            h.bar.setProgress(t.persen());
+            h.bar.setProgressTintList(android.content.res.ColorStateList.valueOf(
+                ctx.getColor(t.selesai ? R.color.income : R.color.primary)));
+
+            h.itemView.setOnClickListener(x -> {
+                if (!isAdded()) return;
+                dialogSetorKe(t);
+            });
+            h.btnSetor.setOnClickListener(x -> {
+                if (!isAdded()) return;
+                dialogSetorKe(t);
+            });
+            h.btnHapus.setOnClickListener(x -> {
+                if (!isAdded()) return;
+                new AlertDialog.Builder(requireContext())
+                    .setTitle("Hapus target")
+                    .setMessage(t.nama)
+                    .setPositiveButton("Hapus", (d, w) -> { db.hapusTarget(t.id); refresh(); })
+                    .setNegativeButton("Batal", null)
+                    .show();
+            });
+        }
+
+        @Override
+        public int getItemCount() {
+            return data.size();
+        }
+    }
+
+    static class TargetHolder extends RecyclerView.ViewHolder {
+        TextView ikon, nama, nilai, persen, btnSetor, btnHapus;
+        ProgressBar bar;
+
+        TargetHolder(View v) {
+            super(v);
+            ikon = v.findViewById(R.id.tv_tg_ikon);
+            nama = v.findViewById(R.id.tv_tg_nama);
+            nilai = v.findViewById(R.id.tv_tg_nilai);
+            persen = v.findViewById(R.id.tv_tg_persen);
+            bar = v.findViewById(R.id.pb_target);
+            btnSetor = v.findViewById(R.id.btn_tg_setor);
+            btnHapus = v.findViewById(R.id.btn_tg_hapus);
         }
     }
 

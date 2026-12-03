@@ -13,7 +13,7 @@ import java.util.List;
 
 public class DbHelper extends SQLiteOpenHelper {
     private static final String DB_NAME = "fatkhur_money.db";
-    private static final int DB_VERSION = 2;
+    private static final int DB_VERSION = 3;
 
     public static final int JENIS_KELUAR = 0;
     public static final int JENIS_MASUK = 1;
@@ -37,6 +37,7 @@ public class DbHelper extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE IF NOT EXISTS budget(id INTEGER PRIMARY KEY AUTOINCREMENT, kategori_id INTEGER NOT NULL, batas INTEGER NOT NULL)");
         db.execSQL("CREATE TABLE IF NOT EXISTS hutang(id INTEGER PRIMARY KEY AUTOINCREMENT, jenis INTEGER NOT NULL, nama TEXT NOT NULL, nominal INTEGER NOT NULL, terbayar INTEGER NOT NULL DEFAULT 0, keterangan TEXT, jatuh_tempo INTEGER NOT NULL DEFAULT 0, waktu INTEGER NOT NULL)");
         db.execSQL("CREATE TABLE IF NOT EXISTS tagihan(id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, nominal INTEGER NOT NULL, hari_ke INTEGER NOT NULL, terakhir_dicatat INTEGER NOT NULL DEFAULT 0)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS target(id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, ikon TEXT NOT NULL DEFAULT '🎯', nominal_target INTEGER NOT NULL, terkumpul INTEGER NOT NULL DEFAULT 0, selesai INTEGER NOT NULL DEFAULT 0)");
 
         seedKategori(db);
         seedDompet(db);
@@ -169,6 +170,29 @@ public class DbHelper extends SQLiteOpenHelper {
         Cursor c = getReadableDatabase().rawQuery(
             "SELECT jenis, COALESCE(SUM(nominal),0) FROM transaksi WHERE waktu>=? GROUP BY jenis",
             new String[]{String.valueOf(awalBulan())});
+        try {
+            while (c.moveToNext()) {
+                if (c.getInt(0) == JENIS_MASUK) out[0] = c.getLong(1);
+                else out[1] = c.getLong(1);
+            }
+        } finally {
+            c.close();
+        }
+        return out;
+    }
+
+    /** index 0 = masuk, 1 = keluar, i bulan lalu (0 = bulan berjalan). */
+    public long[] totalBulanKeLalu(int i) {
+        Calendar awal = Calendar.getInstance();
+        awal.add(Calendar.MONTH, -i);
+        awal.set(Calendar.DAY_OF_MONTH, 1);
+        nol(awal);
+        Calendar akhir = (Calendar) awal.clone();
+        akhir.add(Calendar.MONTH, 1);
+        long[] out = new long[2];
+        Cursor c = getReadableDatabase().rawQuery(
+            "SELECT jenis, COALESCE(SUM(nominal),0) FROM transaksi WHERE waktu>=? AND waktu<? GROUP BY jenis",
+            new String[]{String.valueOf(awal.getTimeInMillis()), String.valueOf(akhir.getTimeInMillis())});
         try {
             while (c.moveToNext()) {
                 if (c.getInt(0) == JENIS_MASUK) out[0] = c.getLong(1);
@@ -374,6 +398,43 @@ public class DbHelper extends SQLiteOpenHelper {
 
     public void hapusTagihan(long id) {
         getWritableDatabase().delete("tagihan", "id=?", new String[]{String.valueOf(id)});
+    }
+
+    // ===== Target tabungan =====
+
+    public List<Target> semuaTarget() {
+        List<Target> out = new ArrayList<>();
+        Cursor c = getReadableDatabase().rawQuery(
+            "SELECT id, nama, ikon, nominal_target, terkumpul, selesai FROM target ORDER BY selesai, id DESC", null);
+        try {
+            while (c.moveToNext()) {
+                out.add(new Target(c.getLong(0), c.getString(1), c.getString(2),
+                    c.getLong(3), c.getLong(4), c.getInt(5)));
+            }
+        } finally {
+            c.close();
+        }
+        return out;
+    }
+
+    public long tambahTarget(String nama, String ikon, long nominalTarget) {
+        ContentValues cv = new ContentValues();
+        cv.put("nama", nama);
+        cv.put("ikon", ikon);
+        cv.put("nominal_target", nominalTarget);
+        cv.put("terkumpul", 0);
+        cv.put("selesai", 0);
+        return getWritableDatabase().insert("target", null, cv);
+    }
+
+    public void setorTarget(long id, long jumlah) {
+        getWritableDatabase().execSQL(
+            "UPDATE target SET terkumpul = MIN(terkumpul + ?, nominal_target), selesai = (terkumpul + ? >= nominal_target) WHERE id=?",
+            new Object[]{jumlah, jumlah, id});
+    }
+
+    public void hapusTarget(long id) {
+        getWritableDatabase().delete("target", "id=?", new String[]{String.valueOf(id)});
     }
 
     // ===== Kelola dompet & kategori =====

@@ -4,6 +4,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -12,6 +13,7 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.fatkhur.money.view.ChartBulanGanda;
 import com.fatkhur.money.view.ChartKategori;
 import com.fatkhur.money.view.ChartTren;
 
@@ -73,6 +75,36 @@ public class LaporanFragment extends Fragment {
         List<Long> tren = new ArrayList<>();
         for (int i = 5; i >= 0; i--) tren.add(db.totalKeluarBulanLalu(i));
         ((ChartTren) getView().findViewById(R.id.chart_tren)).setData(tren);
+
+        // pemasukan vs pengeluaran 6 bulan
+        List<Long> masuk6 = new ArrayList<>();
+        List<Long> keluar6 = new ArrayList<>();
+        for (int i = 5; i >= 0; i--) {
+            long[] mk = db.totalBulanKeLalu(i);
+            masuk6.add(mk[0]);
+            keluar6.add(mk[1]);
+        }
+        ((ChartBulanGanda) getView().findViewById(R.id.chart_bulan_ganda)).setData(masuk6, keluar6);
+
+        // kesehatan keuangan
+        KesehatanKeuangan.Hasil h = KesehatanKeuangan.hitung(db);
+        TextView tvSkor = getView().findViewById(R.id.tv_kesehatan_skor);
+        TextView tvLabel = getView().findViewById(R.id.tv_kesehatan_label);
+        TextView tvPesan = getView().findViewById(R.id.tv_kesehatan_pesan);
+        TextView tvDetail = getView().findViewById(R.id.tv_kesehatan_detail);
+        ProgressBar pb = getView().findViewById(R.id.pb_kesehatan);
+
+        int warna = android.graphics.Color.parseColor(h.warnaHex);
+        tvSkor.setText(String.valueOf(h.skor));
+        tvSkor.setTextColor(warna);
+        tvLabel.setText(h.label);
+        tvLabel.setTextColor(warna);
+        pb.setProgress(h.skor);
+        pb.setProgressTintList(android.content.res.ColorStateList.valueOf(warna));
+        tvPesan.setText(h.pesan);
+        tvDetail.setText("💾 Tabungan bulan ini: " + Util.rupiah(h.tabunganBulanIni)
+            + " (" + Math.round(h.rasioTabungan * 100) + "% dari pemasukan)"
+            + "\n🛡 Dana darurat: bertahan ±" + h.hariCadangan + " hari dari saldo");
     }
 
     static class ItemLegenda {
