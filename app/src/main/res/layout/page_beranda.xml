@@ -125,6 +125,17 @@
                 </LinearLayout>
             </LinearLayout>
 
+            <!-- STRIP DOMPET (semua saldo 1 layar) -->
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rv_dompet_strip"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:clipToPadding="false"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:nestedScrollingEnabled="false" />
+
             <!-- AKSI CEPAT: ikon bulat ala Revolut -->
             <LinearLayout
                 android:layout_width="match_parent"

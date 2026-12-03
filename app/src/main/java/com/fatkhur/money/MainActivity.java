@@ -3,6 +3,7 @@ package com.fatkhur.money;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -71,6 +72,12 @@ public class MainActivity extends AppCompatActivity {
             startActivity(new Intent(this, TambahTransaksiActivity.class)));
 
         UpdateChecker.cek(this);
+    }
+
+    /** FAB draggable dipasang setelah fragment beranda siap (dipanggil dari BerandaFragment). */
+    public void pasangFabDrag(androidx.recyclerview.widget.RecyclerView target) {
+        View fab = findViewById(R.id.fab_tambah);
+        if (fab != null) com.fatkhur.money.view.FabDraggable.pasang(fab, target);
     }
 
     @Override

@@ -20,6 +20,7 @@ public class BerandaFragment extends Fragment implements TransaksiAdapter.OnLong
 
     private DbHelper db;
     private TransaksiAdapter adapter;
+    private DompetStripAdapter stripAdapter;
 
     @Override
     public View onCreateView(@NonNull LayoutInflater inf, ViewGroup vg, Bundle s) {
@@ -33,6 +34,15 @@ public class BerandaFragment extends Fragment implements TransaksiAdapter.OnLong
         RecyclerView rv = v.findViewById(R.id.rv_transaksi);
         rv.setLayoutManager(new LinearLayoutManager(requireContext()));
         rv.setAdapter(adapter);
+
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).pasangFabDrag(rv);
+        }
+
+        RecyclerView rvStrip = v.findViewById(R.id.rv_dompet_strip);
+        rvStrip.setLayoutManager(new LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false));
+        stripAdapter = new DompetStripAdapter(db);
+        rvStrip.setAdapter(stripAdapter);
 
         v.findViewById(R.id.aksi_keluar).setOnClickListener(x ->
             startActivity(new Intent(requireContext(), QuickInputActivity.class)
@@ -62,6 +72,7 @@ public class BerandaFragment extends Fragment implements TransaksiAdapter.OnLong
         boolean kosong = list.isEmpty();
         getView().findViewById(R.id.tv_kosong).setVisibility(kosong ? View.VISIBLE : View.GONE);
         getView().findViewById(R.id.rv_transaksi).setVisibility(kosong ? View.GONE : View.VISIBLE);
+        stripAdapter.submit(db.semuaDompet());
     }
 
     @Override
