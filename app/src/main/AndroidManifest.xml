@@ -21,7 +21,8 @@
         <activity
             android:name=".TambahTransaksiActivity"
             android:exported="false"
-            android:label="Tambah Transaksi" />
+            android:theme="@style/Theme.FatkhurMoney.Dialog"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".QuickInputActivity"

@@ -32,4 +32,22 @@ public class Util {
             && a.get(Calendar.MONTH) == b.get(Calendar.MONTH)
             && a.get(Calendar.DAY_OF_MONTH) == b.get(Calendar.DAY_OF_MONTH);
     }
+
+    /** Label grup tanggal untuk daftar: "Hari ini", "Kemarin", atau tanggal. */
+    public static String namaGrupHari(long waktu) {
+        Calendar now = Calendar.getInstance();
+        Calendar t = Calendar.getInstance();
+        t.setTimeInMillis(waktu);
+        if (sameDay(now, t)) return "Hari ini";
+        now.add(Calendar.DAY_OF_MONTH, -1);
+        if (sameDay(now, t)) return "Kemarin";
+        now.add(Calendar.DAY_OF_MONTH, 1);
+        if (sameDay(now, t)) return "2 hari lalu";
+        SimpleDateFormat s = new SimpleDateFormat("EEEE, d MMMM", new Locale("id", "ID"));
+        String label = s.format(new Date(waktu));
+        if (t.get(Calendar.YEAR) != Calendar.getInstance().get(Calendar.YEAR)) {
+            label += " " + t.get(Calendar.YEAR);
+        }
+        return label;
+    }
 }

@@ -33,6 +33,15 @@ public class BerandaFragment extends Fragment implements TransaksiAdapter.OnLong
         RecyclerView rv = v.findViewById(R.id.rv_transaksi);
         rv.setLayoutManager(new LinearLayoutManager(requireContext()));
         rv.setAdapter(adapter);
+
+        v.findViewById(R.id.aksi_keluar).setOnClickListener(x ->
+            startActivity(new Intent(requireContext(), QuickInputActivity.class)
+                .putExtra(QuickInputActivity.EXTRA_JENIS, QuickInputActivity.JENIS_KELUAR)));
+        v.findViewById(R.id.aksi_masuk).setOnClickListener(x ->
+            startActivity(new Intent(requireContext(), QuickInputActivity.class)
+                .putExtra(QuickInputActivity.EXTRA_JENIS, QuickInputActivity.JENIS_MASUK)));
+        v.findViewById(R.id.aksi_scan).setOnClickListener(x ->
+            startActivity(new Intent(requireContext(), OcrStrukActivity.class)));
     }
 
     @Override

@@ -8,6 +8,7 @@
         <item name="android:statusBarColor">@color/background</item>
         <item name="android:navigationBarColor">@color/background</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="bottomSheetDialogTheme">@style/BottomSheetTheme</item>
     </style>
 
     <style name="Theme.FatkhurMoney.Dialog" parent="Theme.Material3.Dark.Dialog">
@@ -17,12 +18,32 @@
         <item name="colorOnSurface">@color/on_surface</item>
     </style>
 
-    <style name="Kartu" parent="">
+    <style name="BottomSheetTheme" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/BottomSheetStyle</item>
+    </style>
+
+    <style name="BottomSheetStyle" parent="Widget.Material3.BottomSheet.Modal">
         <item name="android:background">@drawable/bg_kartu</item>
     </style>
 
-    <style name="TombolAksi" parent="Widget.Material3.Button">
-        <item name="android:textStyle">bold</item>
-        <item name="android:letterSpacing">0</item>
+    <style name="NavIndikator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:background">@drawable/nav_indikator</item>
+    </style>
+
+    <style name="IkonAksi">
+        <item name="android:layout_width">56dp</item>
+        <item name="android:layout_height">56dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">22sp</item>
+        <item name="android:background">@drawable/bg_ikon_bulat</item>
+    </style>
+
+    <style name="TeksAksi">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:gravity">center</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">@color/muted</item>
     </style>
 </resources>

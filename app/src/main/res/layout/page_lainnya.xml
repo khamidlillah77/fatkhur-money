@@ -84,7 +84,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginEnd="6dp"
-                android:backgroundTint="@color/expense_bg"
+                android:backgroundTint="@color/expense_soft"
                 android:text="+ Hutang"
                 android:textColor="@color/expense" />
 
@@ -93,7 +93,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:backgroundTint="@color/income_bg"
+                android:backgroundTint="@color/income_soft"
                 android:text="+ Piutang"
                 android:textColor="@color/income" />
         </LinearLayout>

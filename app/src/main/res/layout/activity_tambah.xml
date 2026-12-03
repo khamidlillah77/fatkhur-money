@@ -4,12 +4,19 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:padding="20dp">
+
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:background="@drawable/bg_pemisah" />
 
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tabs_jenis"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
         android:background="@drawable/bg_kartu"
         app:tabIndicatorColor="@color/primary"
         app:tabTextColor="@color/muted"
@@ -18,10 +25,11 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:text="Nominal"
+        android:layout_marginTop="18dp"
+        android:text="NOMINAL"
         android:textColor="@color/muted"
-        android:textSize="12sp" />
+        android:textSize="10sp"
+        android:letterSpacing="0.1" />
 
     <EditText
         android:id="@+id/et_nominal"
@@ -29,12 +37,13 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:background="@drawable/bg_kartu"
+        android:gravity="center"
         android:hint="Rp 0"
         android:inputType="number"
-        android:padding="16dp"
+        android:padding="18dp"
         android:textColor="@color/on_surface"
         android:textColorHint="@color/muted"
-        android:textSize="26sp"
+        android:textSize="32sp"
         android:textStyle="bold" />
 
     <EditText
@@ -43,9 +52,9 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
         android:background="@drawable/bg_kartu"
-        android:hint="Keterangan (opsional)"
+        android:hint="Catatan (opsional)"
         android:inputType="textCapSentences"
-        android:padding="14dp"
+        android:padding="15dp"
         android:textColor="@color/on_surface"
         android:textColorHint="@color/muted" />
 
@@ -53,9 +62,10 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:text="@string/kategori"
+        android:text="KATEGORI"
         android:textColor="@color/muted"
-        android:textSize="12sp" />
+        android:textSize="10sp"
+        android:letterSpacing="0.1" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rv_kategori"
@@ -66,10 +76,11 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:text="@string/dompet"
+        android:layout_marginTop="14dp"
+        android:text="DOMPET"
         android:textColor="@color/muted"
-        android:textSize="12sp" />
+        android:textSize="10sp"
+        android:letterSpacing="0.1" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rv_dompet"
@@ -81,7 +92,7 @@
         android:id="@+id/btn_scan_struk"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
+        android:layout_marginTop="14dp"
         android:backgroundTint="@color/surface2"
         android:text="📷  Scan Struk (OCR)"
         android:textColor="@color/on_surface" />
@@ -89,7 +100,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="10dp"
         android:orientation="horizontal">
 
         <Button
