@@ -30,6 +30,8 @@
                 android:id="@+id/tv_tg_nama"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:textColor="@color/on_surface"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -38,6 +40,8 @@
                 android:id="@+id/tv_tg_nilai"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:textColor="@color/muted"
                 android:textSize="13sp" />
         </LinearLayout>
@@ -46,6 +50,7 @@
             android:id="@+id/tv_tg_persen"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
             android:textColor="@color/income"
             android:textSize="15sp"
             android:textStyle="bold" />

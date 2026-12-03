@@ -115,6 +115,16 @@
             android:orientation="vertical">
 
             <Button
+                android:id="@+id/btn_tanya_ai"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="start|center_vertical"
+                android:padding="16dp"
+                android:text="🤖 Tanya AI Keuangan"
+                android:textColor="@color/on_surface" />
+
+            <Button
                 android:id="@+id/btn_pin"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

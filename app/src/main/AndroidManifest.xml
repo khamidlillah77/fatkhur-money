@@ -36,6 +36,11 @@
             android:exported="false"
             android:label="Scan Struk" />
 
+        <activity
+            android:name=".TanyaAiActivity"
+            android:exported="false"
+            android:label="Tanya AI Keuangan" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="com.fatkhur.money.files"

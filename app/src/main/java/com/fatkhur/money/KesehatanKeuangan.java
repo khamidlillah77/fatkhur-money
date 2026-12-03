@@ -18,6 +18,10 @@ public final class KesehatanKeuangan {
         public double rasioTabungan; // 0..1
         public long tabunganBulanIni;
         public int hariCadangan; // berapa hari bertahan dari saldo
+        public int poinTabungan;   // maks 50
+        public int poinKonsisten;  // maks 20
+        public int poinHutang;     // maks 15
+        public int poinCadangan;   // maks 15
     }
 
     private KesehatanKeuangan() { }
@@ -35,6 +39,7 @@ public final class KesehatanKeuangan {
         double rasio = masuk > 0 ? (double)(masuk - keluar) / masuk : 0;
         h.rasioTabungan = Math.max(0, rasio);
         int poinTabungan = (int) Math.round(Math.max(0, Math.min(1, rasio)) * 50);
+        h.poinTabungan = poinTabungan;
 
         // 2. Konsistensi pengeluaran (20)
         long rataLalu = (bulanLalu + duaBulanLalu) / 2;
@@ -74,6 +79,9 @@ public final class KesehatanKeuangan {
         else poinCadangan = 0;
 
         h.skor = poinTabungan + poinKonsisten + poinHutang + poinCadangan;
+        h.poinKonsisten = poinKonsisten;
+        h.poinHutang = poinHutang;
+        h.poinCadangan = poinCadangan;
         h.tabunganBulanIni = Math.max(0, masuk - keluar);
 
         if (h.skor >= 80) {

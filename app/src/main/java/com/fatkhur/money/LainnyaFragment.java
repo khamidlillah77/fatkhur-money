@@ -47,6 +47,8 @@ public class LainnyaFragment extends Fragment {
         v.findViewById(R.id.btn_transfer).setOnClickListener(x -> dialogTransfer());
         v.findViewById(R.id.btn_kelola_dompet).setOnClickListener(x -> dialogKelolaDompet());
         v.findViewById(R.id.btn_kelola_kategori).setOnClickListener(x -> dialogKelolaKategori());
+        v.findViewById(R.id.btn_tanya_ai).setOnClickListener(x ->
+            startActivity(new android.content.Intent(requireContext(), TanyaAiActivity.class)));
 
         TextView tv = v.findViewById(R.id.tv_versi);
         tv.setText("Fatkhur Money v" + BuildConfig.VERSION_NAME);

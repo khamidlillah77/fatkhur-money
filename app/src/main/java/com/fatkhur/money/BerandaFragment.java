@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -74,9 +75,38 @@ public class BerandaFragment extends Fragment implements TransaksiAdapter.OnLong
             getView().findViewById(R.id.tv_kosong).setVisibility(kosong ? View.VISIBLE : View.GONE);
             getView().findViewById(R.id.rv_transaksi).setVisibility(kosong ? View.GONE : View.VISIBLE);
             stripAdapter.submit(db.semuaDompet());
+
+            muatKesehatan();
         } catch (Exception ignored) {
             // DB bermasalah: jangan crash
         }
+    }
+
+    private void muatKesehatan() {
+        KesehatanKeuangan.Hasil h = KesehatanKeuangan.hitung(db);
+        View v = getView();
+        com.fatkhur.money.view.RingSkor ring = v.findViewById(R.id.ring_skor);
+        TextView label = v.findViewById(R.id.tv_kesehatan_label);
+        TextView tips = v.findViewById(R.id.tv_kesehatan_tips);
+        ProgressBar pTab = v.findViewById(R.id.pb_komponen_tabungan);
+        ProgressBar pKon = v.findViewById(R.id.pb_komponen_konsisten);
+        ProgressBar pHut = v.findViewById(R.id.pb_komponen_hutang);
+        ProgressBar pCad = v.findViewById(R.id.pb_komponen_cadangan);
+
+        int warna = android.graphics.Color.parseColor(h.warnaHex);
+        ring.setSkor(h.skor, warna);
+        label.setText(h.skor + " · " + h.label);
+        label.setTextColor(warna);
+        tips.setText(h.pesan);
+        pTab.setProgress(h.poinTabungan);
+        pKon.setProgress(h.poinKonsisten);
+        pHut.setProgress(h.poinHutang);
+        pCad.setProgress(h.poinCadangan);
+        android.content.res.ColorStateList tint = android.content.res.ColorStateList.valueOf(warna);
+        pTab.setProgressTintList(tint);
+        pKon.setProgressTintList(tint);
+        pHut.setProgressTintList(tint);
+        pCad.setProgressTintList(tint);
     }
 
     @Override

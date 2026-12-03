@@ -39,17 +39,15 @@ public class DbHelper extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE IF NOT EXISTS tagihan(id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, nominal INTEGER NOT NULL, hari_ke INTEGER NOT NULL, terakhir_dicatat INTEGER NOT NULL DEFAULT 0)");
         db.execSQL("CREATE TABLE IF NOT EXISTS target(id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, ikon TEXT NOT NULL DEFAULT '🎯', nominal_target INTEGER NOT NULL, terkumpul INTEGER NOT NULL DEFAULT 0, selesai INTEGER NOT NULL DEFAULT 0)");
 
-        seedKategori(db);
-        seedDompet(db);
+        if (hitung(db, "kategori") == 0) seedKategori(db);
+        if (hitung(db, "dompet") == 0) seedDompet(db);
+        perbaikiKolom(db);
+        bersihkanDuplikat(db);
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldV, int newV) {
-        // Tabel lama tetap; tambah tabel baru jika belum ada. Seed hanya jika kosong.
         onCreate(db);
-        if (hitung(db, "kategori") == 0) seedKategori(db);
-        if (hitung(db, "dompet") == 0) seedDompet(db);
-        perbaikiKolom(db);
     }
 
     /** Tambah kolom yang hilang pada tabel lama (database versi lawan) supaya query tidak crash. */
@@ -69,6 +67,18 @@ public class DbHelper extends SQLiteOpenHelper {
         tambahKolom(db, "dompet", "saldo_awal", "INTEGER DEFAULT 0");
         tambahKolom(db, "kategori", "jenis", "INTEGER DEFAULT 0");
         tambahKolom(db, "budget", "batas", "INTEGER DEFAULT 0");
+    }
+
+    /** Hapus duplikat kategori/dompet lama; pindahkan transaksi ke yang pertama. */
+    private void bersihkanDuplikat(SQLiteDatabase db) {
+        // arahkan transaksi ke kategori/dompet ber-id terkecil dengan nama sama (SEBELUM hapus duplikat)
+        db.execSQL("UPDATE transaksi SET kategori_id=(SELECT MIN(k.id) FROM kategori k WHERE k.nama=(SELECT nama FROM kategori WHERE id=transaksi.kategori_id) AND k.jenis=transaksi.jenis)");
+        db.execSQL("UPDATE transaksi SET dompet_id=(SELECT MIN(d.id) FROM dompet d WHERE d.nama=(SELECT nama FROM dompet WHERE id=transaksi.dompet_id))");
+        db.execSQL("UPDATE budget SET kategori_id=(SELECT MIN(k.id) FROM kategori k WHERE k.nama=(SELECT nama FROM kategori WHERE id=budget.kategori_id) AND k.jenis=0)");
+        // lalu hapus duplikatnya
+        db.execSQL("DELETE FROM kategori WHERE id NOT IN (SELECT MIN(id) FROM kategori GROUP BY nama, jenis)");
+        db.execSQL("DELETE FROM dompet WHERE id NOT IN (SELECT MIN(id) FROM dompet GROUP BY nama)");
+        db.execSQL("DELETE FROM budget WHERE kategori_id NOT IN (SELECT id FROM kategori)");
     }
 
     private void tambahKolom(SQLiteDatabase db, String tabel, String kolom, String definisi) {
