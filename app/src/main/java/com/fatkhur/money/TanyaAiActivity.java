@@ -72,6 +72,11 @@ public class TanyaAiActivity extends AppCompatActivity {
         findViewById(R.id.btn_kirim).setOnClickListener(v -> kirim());
         findViewById(R.id.btn_batal).setOnClickListener(v -> finish());
 
+        // Nyalakan mesin AI lokal yang tertanam (otomatis, tersembunyi), lalu muat model.
+        TextView status = findViewById(R.id.tv_status_model);
+        status.setText("Menyiapkan AI lokal…");
+        com.fatkhur.money.ai.MesinAi.mulai(this, (sukses, pesan) -> muatModel());
+
         muatModel();
 
         chatAdapter.submit(new ArrayList<>());
@@ -209,6 +214,91 @@ public class TanyaAiActivity extends AppCompatActivity {
             return null;
         }
     }
+
+    // ===== OCR struk via AI (static helper) =====
+
+    /**
+     * Kirim baris OCR mentah ke AI lokal; balikan JSON array [{nama, harga}].
+     * Mengembalikan null bila gagal (pemanggil fallback ke parser lokal).
+     */
+    public static void strukturkanStruk(java.util.List<String> baris, interfaceHasil callback) {
+        eksekutorStatis.execute(() -> {
+            try {
+                JSONArray arr = new JSONArray();
+                for (String b : baris) arr.put(b);
+                JSONObject body = new JSONObject();
+                body.put("model", "deepseek-v4.1-flash-free");
+                JSONArray pesan = new JSONArray();
+                JSONObject sys = new JSONObject();
+                sys.put("role", "system");
+                sys.put("content", "Kamu parser struk belanja. Input: baris teks OCR struk. "
+                    + "Tugas: identifikasi ITEM yang dibeli dengan harganya. Abaikan: header toko, tanggal, jam, "
+                    + "nomor telepon, total, kembalian, tunai, metode bayar, pajak, poin. "
+                    + "Harga item adalah angka TERAKHIR di baris item. "
+                    + "Jawab HANYA JSON array tanpa teks lain: [{\"nama\":\"...\",\"harga\":12345}]");
+                pesan.put(sys);
+                JSONObject usr = new JSONObject();
+                usr.put("role", "user");
+                usr.put("content", arr.toString());
+                pesan.put(usr);
+                body.put("messages", pesan);
+                body.put("max_tokens", 1500);
+
+                HttpURLConnection c = (HttpURLConnection)
+                    new URL("http://127.0.0.1:20129/v1/chat/completions").openConnection();
+                c.setRequestMethod("POST");
+                c.setRequestProperty("Content-Type", "application/json");
+                c.setConnectTimeout(10000);
+                c.setReadTimeout(120000);
+                c.setDoOutput(true);
+                try (java.io.OutputStream os = c.getOutputStream()) {
+                    os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                }
+                StringBuilder sb = new StringBuilder();
+                try (BufferedReader r = new BufferedReader(new InputStreamReader(
+                    c.getResponseCode() >= 400 ? c.getErrorStream() : c.getInputStream(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = r.readLine()) != null) sb.append(line);
+                }
+                c.disconnect();
+                if (c.getResponseCode() >= 400) {
+                    UI_ST.post(() -> callback.onHasil(null));
+                    return;
+                }
+                String isi = new JSONObject(sb.toString()).getJSONArray("choices")
+                    .getJSONObject(0).getJSONObject("message").getString("content");
+                // buang pembungkus ```json ... ``` bila ada
+                isi = isi.replace("```json", "").replace("```", "").trim();
+                JSONArray hasil = new JSONArray(isi);
+                List<ParserStrukHasil> out = new ArrayList<>();
+                for (int i = 0; i < hasil.length(); i++) {
+                    JSONObject o = hasil.getJSONObject(i);
+                    out.add(new ParserStrukHasil(o.optString("nama", ""), o.optLong("harga", 0)));
+                }
+                List<ParserStrukHasil> finalOut = out;
+                UI_ST.post(() -> callback.onHasil(finalOut));
+            } catch (Exception e) {
+                UI_ST.post(() -> callback.onHasil(null));
+            }
+        });
+    }
+
+    public static class ParserStrukHasil {
+        public final String nama;
+        public final long harga;
+
+        public ParserStrukHasil(String nama, long harga) {
+            this.nama = nama;
+            this.harga = harga;
+        }
+    }
+
+    public interface interfaceHasil {
+        void onHasil(List<ParserStrukHasil> hasil);
+    }
+
+    private static final ExecutorService eksekutorStatis = Executors.newSingleThreadExecutor();
+    private static final android.os.Handler UI_ST = new android.os.Handler(android.os.Looper.getMainLooper());
 
     // ===== Adapter model =====
 

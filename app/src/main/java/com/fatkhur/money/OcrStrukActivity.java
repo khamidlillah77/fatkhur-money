@@ -124,13 +124,8 @@ public class OcrStrukActivity extends AppCompatActivity {
                             baris.add(line.getText());
                         }
                     }
-                    items.clear();
-                    items.addAll(ParserStruk.parse(baris));
-                    adapter.notifyDataSetChanged();
-                    isiTotalOtomatis();
-                    if (items.isEmpty()) {
-                        Toast.makeText(this, "Tidak ada item terdeteksi. Cek kualitas foto.", Toast.LENGTH_LONG).show();
-                    }
+                    ivStruk.setTag(baris); // simpan baris mentah utk AI
+                    parseDenganAi(baris);
                 })
                 .addOnFailureListener(e -> {
                     progress.setVisibility(View.GONE);
@@ -140,6 +135,33 @@ public class OcrStrukActivity extends AppCompatActivity {
             progress.setVisibility(View.GONE);
             Toast.makeText(this, "Gambar gagal dimuat", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    /** Coba parse via AI lokal (akurat); gagal → parser lokal. */
+    private void parseDenganAi(List<String> baris) {
+        progress.setVisibility(View.VISIBLE);
+        TanyaAiActivity.strukturkanStruk(baris, hasil -> {
+            progress.setVisibility(View.GONE);
+            if (hasil != null && !hasil.isEmpty()) {
+                items.clear();
+                for (TanyaAiActivity.ParserStrukHasil h : hasil) {
+                    if (h.harga > 0 && h.nama != null && h.nama.length() >= 2) {
+                        items.add(new ParserStruk.Item(h.nama, h.harga, ""));
+                    }
+                }
+                adapter.notifyDataSetChanged();
+                isiTotalOtomatis();
+                return;
+            }
+            // fallback: parser lokal
+            items.clear();
+            items.addAll(ParserStruk.parse(baris));
+            adapter.notifyDataSetChanged();
+            isiTotalOtomatis();
+            if (items.isEmpty()) {
+                Toast.makeText(this, "Tidak ada item terdeteksi. Cek kualitas foto.", Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     private void isiTotalOtomatis() {

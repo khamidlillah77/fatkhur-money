@@ -16,7 +16,7 @@ public final class ParserStruk {
         public long harga;
         public String barisAsli;
 
-        Item(String nama, long harga, String barisAsli) {
+        public Item(String nama, long harga, String barisAsli) {
             this.nama = nama;
             this.harga = harga;
             this.barisAsli = barisAsli;
