@@ -1,7 +1,7 @@
 {
-    "urlApk":  "https://github.com/khamidlillah77/fatkhur-money/releases/download/v1.2/FatkhurMoney-v1.2.apk",
+    "urlApk":  "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.0/FatkhurMoney-v2.0.apk",
     "urlRelease":  "https://github.com/khamidlillah77/fatkhur-money/releases/latest",
-    "versionCode":  3,
-    "catatan":  "Update checker: pemberitahuan versi baru dengan unduh via browser",
-    "versiTerbaru":  "1.2"
+    "versionCode":  4,
+    "catatan":  "UI modern baru, budget, hutang/piutang, tagihan rutin, laporan chart, PIN, backup/restore",
+    "versiTerbaru":  "2.0"
 }
