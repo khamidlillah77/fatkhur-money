@@ -1,7 +1,7 @@
 {
-    "urlApk":  "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.1.0/FatkhurMoney-v2.1.0.apk",
+    "urlApk":  "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.1.1/FatkhurMoney-v2.1.1.apk",
     "urlRelease":  "https://github.com/khamidlillah77/fatkhur-money/releases/latest",
-    "versionCode":  7,
-    "catatan":  "Edit transaksi, transfer antar dompet, kelola dompet \u0026 kategori",
-    "versiTerbaru":  "2.1.0"
+    "versionCode":  8,
+    "catatan":  "Redesign UI modern ala Revolut/Wallet",
+    "versiTerbaru":  "2.1.1"
 }
