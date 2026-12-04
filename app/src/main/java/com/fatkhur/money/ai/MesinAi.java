@@ -8,6 +8,7 @@ import android.util.Log;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -134,39 +135,37 @@ public final class MesinAi {
         File root = dirAi(ctx);
         root.mkdirs();
 
-        // 1) rootfs Ubuntu (tar.gz) — ekstrak dgn symlink asli
+        // 1) rootfs Ubuntu (tar) — AAPT2 telah dekompress .gz saat build, simpan sebagai .tar
         File rootfs = new File(root, "rootfs");
         if (!new File(rootfs, "usr/bin/bash").exists()) {
             kirim(cb, 5, "Menyiapkan shell Ubuntu…");
             hapusIsi(rootfs);
             rootfs.mkdirs();
-            File tarGz = new File(root, "rootfs.tmp.tar.gz");
-            salinAset(ctx, "ai/rootfs.tar.gz", tarGz);
-            try (java.util.zip.GZIPInputStream gz =
-                     new java.util.zip.GZIPInputStream(new java.io.FileInputStream(tarGz))) {
-                TarEkstrak.ekstrak(gz, rootfs, (done, total) ->
+            File tarFile = new File(root, "rootfs.tmp.tar");
+            salinAset(ctx, "ai/rootfs.tar", tarFile);
+            try (FileInputStream fis = new FileInputStream(tarFile)) {
+                TarEkstrak.ekstrak(fis, rootfs, (done, total) ->
                     kirim(cb, 5 + (int) (45L * done / Math.max(1, total)),
                         "Menyiapkan shell Ubuntu…"));
             } finally {
-                tarGz.delete();
+                tarFile.delete();
             }
         }
 
-        // 2) Bun (gz) -> rootfs/usr/bin/bun
+        // 2) Bun (binary mentah, .gz sudah di-dekompress AAPT2 saat build)
         File bun = new File(rootfs, "usr/bin/bun");
         if (!bun.exists()) {
             kirim(cb, 55, "Memasang mesin AI…");
-            File bunGz = new File(root, "bun.tmp.gz");
-            salinAset(ctx, "ai/bun.gz", bunGz);
+            File bunTmp = new File(root, "bun.tmp");
+            salinAset(ctx, "ai/bun", bunTmp);
             bun.getParentFile().mkdirs();
-            try (java.util.zip.GZIPInputStream gz =
-                     new java.util.zip.GZIPInputStream(new java.io.FileInputStream(bunGz));
+            try (InputStream in = new FileInputStream(bunTmp);
                  FileOutputStream out = new FileOutputStream(bun)) {
                 byte[] buf = new byte[1 << 16];
                 int n;
-                while ((n = gz.read(buf)) > 0) out.write(buf, 0, n);
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
             } finally {
-                bunGz.delete();
+                bunTmp.delete();
             }
             bun.setExecutable(true, true);
         }
