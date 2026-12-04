@@ -1,7 +1,7 @@
 {
-    "versiTerbaru":  "2.2.10",
-    "versionCode":  19,
-    "urlApk":  "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.10/FatkhurMoney-v2.2.10.apk",
-    "urlRelease":  "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.10",
-    "catatan":  "AI asisten keuangan: otomatis membaca data (saldo, pemasukan/pengeluaran, budget, hutang, cicilan, target). Model acak dari yang bisa diakses + fallback otomatis (pilih manual tetap ada). Scan struk kirim gambar ke model vision, fallback ke beberapa model lalu parser lokal."
+  "versiTerbaru": "2.2.11",
+  "versionCode": 20,
+  "urlApk": "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.11/FatkhurMoney-v2.2.11.apk",
+  "urlRelease": "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.11",
+  "catatan": "Logo baru di layar pembuka dan ikon aplikasi. Balasan AI kini tampil rapi: tebal, miring, coret, heading, kode, dan daftar berpoin/bernomor dirender otomatis."
 }
