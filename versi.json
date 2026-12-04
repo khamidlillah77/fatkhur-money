@@ -1,7 +1,7 @@
 {
-    "versiTerbaru":  "2.2.8",
-    "versionCode":  17,
-    "urlApk":  "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.8/FatkhurMoney-v2.2.8.apk",
-    "urlRelease":  "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.8",
-    "catatan":  "Widget baru: Pengeluaran (total + daftar + tombol tambah), Tagihan Rutin/Cicilan (target + bayar harian/mingguan/bulanan, bisa diatur), dan Widget Kustom (budget bulanan atau target tabungan). Widget Saldo tetap."
+    "versiTerbaru":  "2.2.9",
+    "versionCode":  18,
+    "urlApk":  "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.9/FatkhurMoney-v2.2.9.apk",
+    "urlRelease":  "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.9",
+    "catatan":  "Perbaikan bug widget Tagihan Rutin: tabel data dibuat untuk pengguna lama. Widget: Pengeluaran (total + daftar + tambah), Tagihan Rutin/Cicilan (target + bayar harian/mingguan/bulanan), dan Kustom (budget bulanan / target tabungan)."
 }
