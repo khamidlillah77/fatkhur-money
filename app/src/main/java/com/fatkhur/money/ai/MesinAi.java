@@ -1,36 +1,55 @@
 package com.fatkhur.money.ai;
 
+import android.app.ActivityManager;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Mesin AI lokal yang tertanam di APK:
- * - aset: rootfs Ubuntu (arm64), proot, bun, dan source opencode-free-bridge
- * - saat pertama: ekstrak rootfs ke filesDir/ai, pasang bun & bridge
- * - jalankan: proot rootfs /bun server.js (mendengar 127.0.0.1:20129 di dalam proot,
- *   dipetakan ke port lokal app lewat PROOT_PORT)
- * Semua otomatis & tersembunyi: app hanya memakai http://127.0.0.1:20129/v1.
+ * Mesin AI lokal yang tertanam penuh di APK: shell Ubuntu (rootfs) + Bun + bridge.
+ *
+ * Kenapa begini:
+ *  - Android 10+ (targetSdk 34) melarang exec file dari folder data (W^X).
+ *    Satu-satunya tempat yang boleh exec adalah nativeLibraryDir, jadi proot
+ *    dipaket sebagai libproot.so dan dieksekusi dari sana.
+ *  - proot aarch64 STATIC (tanpa libtermux-exec) membangun chroot Ubuntu sendiri.
+ *  - Bun ada di dalam rootfs, jadi loader glibc yang dibutuhkannya tersedia.
+ *
+ * Semua berjalan di 127.0.0.1:20129 dan tidak pernah menampilkan shell.
  */
 public final class MesinAi {
 
-    public interface Siap {
-        void onHasil(boolean sukses, String pesan);
+    public interface Status {
+        /** progres: 0..100, pesan utk UI */
+        void onProgres(int persen, String pesan);
+
+        /** selesai: sukses=true berarti server benar-benar merespons */
+        void onSelesai(boolean sukses, String pesan);
     }
 
+    private static final String TAG = "MesinAi";
     private static final int PORT = 20129;
+
     private static Process proses;
-    private static boolean sedangMulai;
+    private static volatile boolean sedangJalan;
     private static final ExecutorService EKSEKUTOR = Executors.newSingleThreadExecutor();
     private static final Handler UI = new Handler(Looper.getMainLooper());
+    private static final AtomicBoolean dibatalkan = new AtomicBoolean(false);
 
     private MesinAi() { }
 
@@ -38,236 +57,256 @@ public final class MesinAi {
         return new File(ctx.getFilesDir(), "ai");
     }
 
-    public static boolean sudahTerpasang(Context ctx) {
-        return new File(dirAi(ctx), "rootfs/usr/bin/bash").exists()
-            && new File(dirAi(ctx), "bun").exists()
-            && new File(dirAi(ctx), "bridge/server.js").exists();
+    public static boolean terpasang(Context ctx) {
+        File root = dirAi(ctx);
+        return new File(root, "rootfs/usr/bin/bash").exists()
+            && new File(root, "rootfs/usr/bin/bun").exists()
+            && new File(root, "bridge/server.js").exists();
     }
 
-    /** Mulai mesin (pasang bila perlu). Idempoten. */
-    public static synchronized void mulai(Context ctx, Siap siap) {
-        if (proses != null && proses.isAlive()) {
-            siap.onHasil(true, "berjalan");
+    public static boolean berjalan() {
+        return proses != null && proses.isAlive() && serverHidup();
+    }
+
+    /** Mulai mesin. Idempoten & aman dipanggil berkali-kali. */
+    public static synchronized void mulai(Context ctx, Status cb) {
+        if (berjalan()) {
+            kirim(cb, 100, "AI siap");
+            cb.onSelesai(true, "siap");
             return;
         }
-        if (sedangMulai) return;
-        sedangMulai = true;
+        if (sedangJalan) return;
+        sedangJalan = true;
+        dibatalkan.set(false);
         final Context app = ctx.getApplicationContext();
+
         EKSEKUTOR.execute(() -> {
-            String hasil;
+            boolean sukses = false;
+            String pesan = "AI siap";
             try {
-                if (!sudahTerpasang(app)) pasang(app);
-                jalankanProses(app);
-                hasil = tungguSiap(40_000);
-            } catch (Exception e) {
-                hasil = "gagal: " + e.getMessage();
+                // 1. Pasang bila perlu
+                if (!terpasang(app)) {
+                    pasang(app, cb);
+                }
+                // 2. Jalankan
+                kirim(cb, 80, "Menjalankan mesin AI…");
+                jalankan(app);
+                // 3. Tunggu benar-benar siap
+                kirim(cb, 90, "Menunggu AI siap…");
+                pesan = tungguSiap(120_000);
+                sukses = pesan == null;
+                if (!sukses) pesan = "AI gagal siap: " + pesan;
+                else pesan = "AI siap";
+            } catch (Throwable e) {
+                Log.e(TAG, "gagal menyiapkan AI", e);
+                pesan = "AI gagal: " + e.getClass().getSimpleName()
+                    + (e.getMessage() == null ? "" : (" - " + e.getMessage()));
             }
-            final String pesan = hasil;
-            sedangMulai = false;
-            UI.post(() -> siap.onHasil(pesan == null, pesan == null ? "siap" : pesan));
+            sedangJalan = false;
+            if (sukses) kirim(cb, 100, "AI siap");
+            final boolean s = sukses;
+            final String p = pesan;
+            UI.post(() -> cb.onSelesai(s, p));
         });
     }
 
-    /** Ekstrak aset ke filesDir/ai. */
-    private static void pasang(Context ctx) throws Exception {
+    private static void kirim(Status cb, int persen, String pesan) {
+        if (cb != null) UI.post(() -> cb.onProgres(persen, pesan));
+    }
+
+    // =========================================================
+    //  PEMASANGAN
+    // =========================================================
+
+    private static void pasang(Context ctx, Status cb) throws Exception {
         File root = dirAi(ctx);
         root.mkdirs();
 
-        // 1. rootfs
+        // 1) rootfs Ubuntu (tar.gz) — ekstrak dgn symlink asli
         File rootfs = new File(root, "rootfs");
         if (!new File(rootfs, "usr/bin/bash").exists()) {
+            kirim(cb, 5, "Menyiapkan shell Ubuntu…");
+            hapusIsi(rootfs);
             rootfs.mkdirs();
-            ekstrakTarGz(ctx, "ai/rootfs.tar.gz", rootfs);
+            File tarGz = new File(root, "rootfs.tmp.tar.gz");
+            salinAset(ctx, "ai/rootfs.tar.gz", tarGz);
+            try (java.util.zip.GZIPInputStream gz =
+                     new java.util.zip.GZIPInputStream(new java.io.FileInputStream(tarGz))) {
+                TarEkstrak.ekstrak(gz, rootfs, (done, total) ->
+                    kirim(cb, 5 + (int) (45L * done / Math.max(1, total)),
+                        "Menyiapkan shell Ubuntu…"));
+            } finally {
+                tarGz.delete();
+            }
         }
 
-        // 2. bun + proot + bridge source
-        File bun = new File(root, "bun");
+        // 2) Bun (gz) -> rootfs/usr/bin/bun
+        File bun = new File(rootfs, "usr/bin/bun");
         if (!bun.exists()) {
-            File bunGz = new File(root, "bun.gz");
-            if (!bunGz.exists()) salinAset(ctx, "ai/bun.gz", bunGz);
-            try (java.util.zip.GZIPInputStream gz = new java.util.zip.GZIPInputStream(new java.io.FileInputStream(bunGz));
+            kirim(cb, 55, "Memasang mesin AI…");
+            File bunGz = new File(root, "bun.tmp.gz");
+            salinAset(ctx, "ai/bun.gz", bunGz);
+            bun.getParentFile().mkdirs();
+            try (java.util.zip.GZIPInputStream gz =
+                     new java.util.zip.GZIPInputStream(new java.io.FileInputStream(bunGz));
                  FileOutputStream out = new FileOutputStream(bun)) {
                 byte[] buf = new byte[1 << 16];
                 int n;
                 while ((n = gz.read(buf)) > 0) out.write(buf, 0, n);
+            } finally {
+                bunGz.delete();
             }
-            bunGz.delete();
+            bun.setExecutable(true, true);
         }
-        File proot = new File(root, "proot");
-        if (!proot.exists()) salinAset(ctx, "ai/proot", proot);
 
+        // 3) Bridge JS -> root/bridge
+        kirim(cb, 70, "Memasang mesin AI…");
         File bridge = new File(root, "bridge");
         bridge.mkdirs();
         String[] js = {"server.js", "identity.js", "anthropic.js", "proxy.js", "panel.js",
-            "egress-proxy.js", "token-budget.js", "transport-fingerprint.js",
-            "gate-drill.js", "verify.js"};
+            "egress-proxy.js", "token-budget.js", "transport-fingerprint.js"};
         for (String f : js) salinAset(ctx, "ai/" + f, new File(bridge, f));
         salinAset(ctx, "ai/package.json", new File(bridge, "package.json"));
         salinAset(ctx, "ai/transport-baseline.json", new File(bridge, "transport-baseline.json"));
+
+        // 4) folder kerja proot
+        new File(root, "tmp").mkdirs();
+        new File(rootfs, "tmp").mkdirs();
+        new File(rootfs, "root").mkdirs();
+        new File(rootfs, "dev").mkdirs();
+        new File(rootfs, "proc").mkdirs();
+        kirim(cb, 75, "Pemasangan selesai");
     }
 
     private static void salinAset(Context ctx, String nama, File tujuan) throws Exception {
         tujuan.getParentFile().mkdirs();
         try (InputStream in = ctx.getAssets().open(nama);
-             FileOutputStream out = new FileOutputStream(tujuan)) {
+             OutputStream out = new FileOutputStream(tujuan)) {
             byte[] buf = new byte[1 << 16];
             int n;
             while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
         }
-        tujuan.setExecutable(true, false);
     }
 
-    private static void ekstrakTarGz(Context ctx, String namaAset, File tujuan) throws Exception {
-        File tarGz = new File(tujuan.getParentFile(), "rootfs.tmp.tar.gz");
-        salinAset(ctx, namaAset, tarGz);
-        // proot di Android tidak bisa dieksekusi langsung utk ekstrak; pakai busybox? Gunakan Java GZIP+Tar manual.
-        try (java.util.zip.GZIPInputStream gz = new java.util.zip.GZIPInputStream(new java.io.FileInputStream(tarGz))) {
-            bacaTar(gz, tujuan);
-        }
-        tarGz.delete();
-    }
-
-    /** Tar reader minimal (ustar): file, direktori, dan symlink sebagai file kosong. */
-    private static void bacaTar(InputStream in, File tujuan) throws Exception {
-        byte[] header = new byte[512];
-        while (true) {
-            int dibaca = 0;
-            while (dibaca < 512) {
-                int n = in.read(header, dibaca, 512 - dibaca);
-                if (n < 0) return;
-                dibaca += n;
+    private static void hapusIsi(File dir) {
+        File[] isi = dir.listFiles();
+        if (isi == null) return;
+        for (File f : isi) {
+            if (f.isDirectory()) {
+                hapusIsi(f);
+                f.delete();
+            } else {
+                f.delete();
             }
-            boolean kosong = true;
-            for (byte b : header) if (b != 0) { kosong = false; break; }
-            if (kosong) return;
-
-            String nama = string(header, 0, 100).trim();
-            if (nama.startsWith("./")) nama = nama.substring(2);
-            String ukuranStr = string(header, 124, 12).trim();
-            long ukuran = ukuranStr.isEmpty() ? 0 : Long.parseLong(ukuranStr.replace(" ", ""), 8);
-            int tipe = header[156];
-
-            if (nama.isEmpty() || nama.contains("..")) {
-                lewati(in, ukuran);
-                continue;
-            }
-            File out = new File(tujuan, nama);
-            if (tipe == '5' || nama.endsWith("/")) {
-                out.mkdirs();
-                continue;
-            }
-            if (tipe == '2' || tipe == '1' || tipe == '6') { // symlink/hardlink/fifo: buat file kosong
-                out.getParentFile().mkdirs();
-                new FileOutputStream(out).close();
-                lewati(in, ukuran);
-                continue;
-            }
-            // file biasa ('0' atau '\0')
-            out.getParentFile().mkdirs();
-            try (FileOutputStream fos = new FileOutputStream(out)) {
-                byte[] buf = new byte[1 << 16];
-                long sisa = ukuran;
-                while (sisa > 0) {
-                    int n = in.read(buf, 0, (int) Math.min(buf.length, sisa));
-                    if (n < 0) break;
-                    fos.write(buf, 0, n);
-                    sisa -= n;
-                }
-            }
-            if (nama.startsWith("usr/bin/") || nama.startsWith("bin/") || nama.startsWith("usr/lib/")) {
-                out.setExecutable(true, false);
-            }
-            lewati(in, ((512 - (ukuran % 512)) % 512));
         }
     }
 
-    private static String string(byte[] b, int off, int len) {
-        StringBuilder sb = new StringBuilder();
-        for (int i = off; i < off + len; i++) {
-            if (b[i] == 0) break;
-            sb.append((char) (b[i] & 0xFF));
-        }
-        return sb.toString();
-    }
+    // =========================================================
+    //  MENJALANKAN
+    // =========================================================
 
-    private static void lewati(InputStream in, long n) throws Exception {
-        while (n > 0) {
-            long l = in.skip(n);
-            if (l <= 0) in.read();
-            n -= Math.max(l, 1);
-        }
-    }
-
-    /** Jalankan: proot -0 rootfs /bridge-bun server.js */
-    private static void jalankanProses(Context ctx) throws Exception {
+    private static void jalankan(Context ctx) throws Exception {
         File root = dirAi(ctx);
         File rootfs = new File(root, "rootfs");
-        File proot = new File(root, "proot");
-        File bun = new File(root, "bun");
         File bridge = new File(root, "bridge");
 
-        proot.setExecutable(true, false);
-        bun.setExecutable(true, false);
+        // proot dijalankan dari nativeLibraryDir (satu-satunya yang boleh exec)
+        String libDir = ctx.getApplicationInfo().nativeLibraryDir;
+        File proot = new File(libDir, "libproot.so");
+        if (!proot.exists()) {
+            // sebagian device mengekstrak dgn nama lain / belum: cari
+            File[] kandidat = new File(libDir).listFiles();
+            if (kandidat != null) {
+                for (File f : kandidat) {
+                    if (f.getName().startsWith("libproot")) { proot = f; break; }
+                }
+            }
+        }
+        if (!proot.exists()) throw new IllegalStateException("libproot.so tidak ditemukan di " + libDir);
 
-        ProcessBuilder pb = new ProcessBuilder(
-            proot.getAbsolutePath(),
-            "-0",
-            "-r", rootfs.getAbsolutePath(),
-            "-b", "/proc", "/proc",
-            "-b", "/dev", "/dev",
-            "-b", bridge.getAbsolutePath(), "/bridge",
-            "-b", bun.getAbsolutePath(), "/usr/bin/bun",
-            "-w", "/bridge",
-            "/usr/bin/bun", "server.js"
-        );
-        pb.environment().put("HOME", "/root");
-        pb.environment().put("PATH", "/usr/bin:/bin");
-        pb.environment().put("HOST", "127.0.0.1");
-        pb.environment().put("PORT", String.valueOf(PORT));
-        pb.environment().put("PROOT_TMP_DIR", new File(root, "tmp").getAbsolutePath());
-        pb.environment().put("TMPDIR", new File(root, "tmp").getAbsolutePath());
-        new File(root, "tmp").mkdirs();
+        List<String> cmd = new ArrayList<>();
+        cmd.add(proot.getAbsolutePath());
+        cmd.add("--link2symlink");
+        cmd.add("-0");
+        cmd.add("-r"); cmd.add(rootfs.getAbsolutePath());
+        cmd.add("-b"); cmd.add("/dev"); cmd.add("/dev");
+        cmd.add("-b"); cmd.add("/proc"); cmd.add("/proc");
+        cmd.add("-b"); cmd.add("/sys"); cmd.add("/sys");
+        cmd.add("-b"); cmd.add(bridge.getAbsolutePath()); cmd.add("/bridge");
+        cmd.add("-w"); cmd.add("/bridge");
+        // env
+        cmd.add("/usr/bin/env");
+        cmd.add("HOME=/root");
+        cmd.add("PATH=/usr/local/bin:/usr/bin:/bin");
+        cmd.add("HOST=127.0.0.1");
+        cmd.add("PORT=" + PORT);
+        cmd.add("TMPDIR=/tmp");
+        cmd.add("PROOT_NO_SECCOMP=1");
+        cmd.add("BUN_INSTALL=/root/.bun");
+        cmd.add("/usr/bin/bun");
+        cmd.add("server.js");
+
+        ProcessBuilder pb = new ProcessBuilder(cmd);
+        pb.directory(root);
         pb.redirectErrorStream(true);
+        pb.environment().put("PROOT_TMP_DIR", new File(root, "tmp").getAbsolutePath());
+        pb.environment().put("PROOT_NO_SECCOMP", "1");
+        Log.i(TAG, "menjalankan: " + String.join(" ", cmd));
         proses = pb.start();
 
-        // hisap output agar tidak macet
+        // log ringkas ke logcat (bukan tampil ke user)
         final InputStream out = proses.getInputStream();
         Thread t = new Thread(() -> {
-            byte[] buf = new byte[4096];
-            try { while (out.read(buf) > 0) { } } catch (Exception ignored) { }
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(out))) {
+                String baris;
+                int n = 0;
+                while ((baris = r.readLine()) != null && n++ < 400) {
+                    Log.i(TAG, "bun| " + baris);
+                }
+            } catch (Exception ignored) { }
         });
         t.setDaemon(true);
         t.start();
     }
 
-    /** Tunggu sampai /v1/models merespons. Return null = siap, selain itu pesan error. */
+    /** null = siap; selain itu pesan kegagalan. */
     private static String tungguSiap(long batasMs) throws Exception {
         long mulai = System.currentTimeMillis();
+        int tidur = 500;
         while (System.currentTimeMillis() - mulai < batasMs) {
-            if (proses == null || !proses.isAlive()) {
-                return "proses berhenti lebih awal";
+            if (dibatalkan.get()) return "dibatalkan";
+            if (proses == null) return "proses tidak ada";
+            if (!proses.isAlive()) {
+                Integer exit = null;
+                try { exit = proses.exitValue(); } catch (Exception ignored) { }
+                return "proses berhenti (exit=" + exit + ")";
             }
-            try {
-                HttpURLConnection c = (HttpURLConnection)
-                    new URL("http://127.0.0.1:" + PORT + "/v1/models").openConnection();
-                c.setConnectTimeout(1500);
-                c.setReadTimeout(1500);
-                int code = c.getResponseCode();
-                c.disconnect();
-                if (code == 200) return null;
-            } catch (Exception ignored) { }
-            Thread.sleep(1000);
+            if (serverHidup()) return null;
+            Thread.sleep(tidur);
+            if (tidur < 2000) tidur += 250;
         }
-        return "timeout menunggu server AI";
+        return "timeout " + (batasMs / 1000) + "s";
     }
 
-    public static boolean berjalan() {
-        return proses != null && proses.isAlive();
+    private static boolean serverHidup() {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL("http://127.0.0.1:" + PORT + "/v1/models").openConnection();
+            c.setConnectTimeout(1200);
+            c.setReadTimeout(2000);
+            int code = c.getResponseCode();
+            return code == 200;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (c != null) c.disconnect();
+        }
     }
 
     public static void hentikan() {
+        dibatalkan.set(true);
         if (proses != null) {
-            proses.destroy();
+            try { proses.destroy(); } catch (Exception ignored) { }
             proses = null;
         }
     }

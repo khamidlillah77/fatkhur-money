@@ -72,11 +72,22 @@ public class TanyaAiActivity extends AppCompatActivity {
         findViewById(R.id.btn_kirim).setOnClickListener(v -> kirim());
         findViewById(R.id.btn_batal).setOnClickListener(v -> finish());
 
-        // Nyalakan mesin AI lokal yang tertanam (otomatis, tersembunyi), lalu muat model.
-        TextView status = findViewById(R.id.tv_status_model);
-        status.setText("Menyiapkan AI lokal…");
-        com.fatkhur.money.ai.MesinAi.mulai(this, (sukses, pesan) -> muatModel());
+        // Mesin AI sudah disiapkan saat app dibuka. Pastikan saja.
+        if (!com.fatkhur.money.ai.MesinAi.berjalan()) {
+            TextView st = findViewById(R.id.tv_status_model);
+            st.setText("Menyiapkan AI…");
+            com.fatkhur.money.ai.MesinAi.mulai(this, new com.fatkhur.money.ai.MesinAi.Status() {
+                @Override
+                public void onProgres(int persen, String pesan) {
+                    if (!isFinishing()) st.setText(pesan);
+                }
 
+                @Override
+                public void onSelesai(boolean sukses, String pesan) {
+                    muatModel();
+                }
+            });
+        }
         muatModel();
 
         chatAdapter.submit(new ArrayList<>());

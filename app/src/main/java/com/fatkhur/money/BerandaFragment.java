@@ -36,10 +36,6 @@ public class BerandaFragment extends Fragment implements TransaksiAdapter.OnLong
         rv.setLayoutManager(new LinearLayoutManager(requireContext()));
         rv.setAdapter(adapter);
 
-        if (getActivity() instanceof MainActivity) {
-            ((MainActivity) getActivity()).pasangFabDrag(rv);
-        }
-
         RecyclerView rvStrip = v.findViewById(R.id.rv_dompet_strip);
         rvStrip.setLayoutManager(new LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false));
         stripAdapter = new DompetStripAdapter(db);
