@@ -1,6 +1,5 @@
 package com.fatkhur.money.ai;
 
-import android.app.ActivityManager;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
@@ -20,8 +19,6 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 
 /**
  * Mesin AI lokal yang tertanam penuh di APK: shell Ubuntu (rootfs) + Bun + bridge.
@@ -273,41 +270,85 @@ public final class MesinAi {
         t.start();
     }
 
-    /** Temukan libproot.so di nativeLibraryDir; bila belum diekstrak paket manager, salin dari APK zip. */
-    private static File cariProot(Context ctx) throws Exception {
+    /** Temukan libproot.so: cari di nativeLibraryDir (rekursif + subdir), terakhir ekstraksi dari asset. */
+    private static File cariProot(Context ctx) {
         String libDir = ctx.getApplicationInfo().nativeLibraryDir;
-        File libDirFile = new File(libDir);
-        File proot = new File(libDirFile, "libproot.so");
-        if (proot.exists() && proot.isFile()) return proot;
+        if (libDir != null) {
+            File libDirFile = new File(libDir);
 
-        // fallback: cari nama yang mirip di nativeLibraryDir
-        File[] kandidat = libDirFile.listFiles();
-        if (kandidat != null) {
-            for (File f : kandidat) {
-                if (f.getName().startsWith("libproot") && f.isFile()) return f;
+            // 1. Langsung di nativeLibraryDir
+            File proot = new File(libDirFile, "libproot.so");
+            if (proot.exists() && proot.isFile()) return proot;
+
+            // 2. Subdirektori nativeLibraryDir (kadang nativeLibraryDir = parent lib/, libs di lib/arm64-v8a/)
+            File[] subs = libDirFile.listFiles();
+            if (subs != null) {
+                for (File sub : subs) {
+                    if (sub.isDirectory()) {
+                        File p = new File(sub, "libproot.so");
+                        if (p.exists() && p.isFile()) return p;
+                    }
+                }
             }
+
+            // 3. Rekursif penuh di nativeLibraryDir
+            File found = cariProotRekursif(libDirFile, "libproot.so");
+            if (found != null) return found;
         }
 
-        // fallback terakhir: ekstrak lib/arm64-v8a/libproot.so dari APK ke nativeLibraryDir
+        // 4. Terpaksa: ekstraksi dari asset ke codeCacheDir (beberapa device izinkan eksekusi di sini)
         try {
-            String apk = ctx.getApplicationInfo().sourceDir;
-            try (ZipFile zip = new ZipFile(apk)) {
-                ZipEntry ent = zip.getEntry("lib/arm64-v8a/libproot.so");
-                if (ent != null) {
-                    libDirFile.mkdirs();
-                    File out = new File(libDirFile, "libproot.so");
-                    try (InputStream in = zip.getInputStream(ent);
-                         FileOutputStream fos = new FileOutputStream(out)) {
-                        byte[] buf = new byte[1 << 16];
-                        int n;
-                        while ((n = in.read(buf)) > 0) fos.write(buf, 0, n);
-                    }
+            File cc = ctx.getCodeCacheDir();
+            if (cc != null) {
+                File out = new File(cc, "libproot.so");
+                if (!out.exists()) {
+                    salinAsetKe(ctx, "native/libproot.so", out);
+                }
+                if (out.exists() && out.isFile()) {
                     out.setExecutable(true, false);
-                    if (out.exists() && out.isFile()) return out;
+                    return out;
                 }
             }
         } catch (Exception ignored) { }
+
+        // 5. Terakhir: filesDir
+        try {
+            File out = new File(ctx.getFilesDir(), "libproot.so");
+            if (!out.exists()) {
+                salinAsetKe(ctx, "native/libproot.so", out);
+            }
+            if (out.exists() && out.isFile()) {
+                out.setExecutable(true, false);
+                return out;
+            }
+        } catch (Exception ignored) { }
+
         return null;
+    }
+
+    private static File cariProotRekursif(File dir, String nama) {
+        if (!dir.isDirectory()) return null;
+        File[] isi = dir.listFiles();
+        if (isi == null) return null;
+        for (File f : isi) {
+            if (f.isDirectory()) {
+                File ketemu = cariProotRekursif(f, nama);
+                if (ketemu != null) return ketemu;
+            } else if (f.getName().equals(nama) && f.isFile()) {
+                return f;
+            }
+        }
+        return null;
+    }
+
+    private static void salinAsetKe(Context ctx, String nama, File tujuan) throws Exception {
+        tujuan.getParentFile().mkdirs();
+        try (InputStream in = ctx.getAssets().open(nama);
+             FileOutputStream out = new FileOutputStream(tujuan)) {
+            byte[] buf = new byte[1 << 16];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        }
     }
 
     /** null = siap; selain itu pesan kegagalan. */
