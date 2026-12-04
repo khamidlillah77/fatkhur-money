@@ -1,7 +1,7 @@
 {
-    "versiTerbaru":  "2.2.7",
-    "versionCode":  16,
-    "urlApk":  "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.7/FatkhurMoney-v2.2.7.apk",
-    "urlRelease":  "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.7",
-    "catatan":  "Perbaikan: kategori \u0026 dompet kembar otomatis digabung (data lama dirapikan saat app dibuka), tombol Simpan/Batal tidak lagi terpotong, saldo keluar tampil minus, widget tampilkan masuk+keluar."
+    "versiTerbaru":  "2.2.8",
+    "versionCode":  17,
+    "urlApk":  "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.8/FatkhurMoney-v2.2.8.apk",
+    "urlRelease":  "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.8",
+    "catatan":  "Widget baru: Pengeluaran (total + daftar + tombol tambah), Tagihan Rutin/Cicilan (target + bayar harian/mingguan/bulanan, bisa diatur), dan Widget Kustom (budget bulanan atau target tabungan). Widget Saldo tetap."
 }
