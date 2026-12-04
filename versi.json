@@ -1,7 +1,7 @@
 {
-  "versiTerbaru": "2.2.4",
-  "versionCode": 13,
-  "urlApk": "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.4/FatkhurMoney-v2.2.4.apk",
-  "urlRelease": "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.4",
-  "catatan": "APK turun ~100 MB ke ~20 MB: rootfs Ubuntu dan bun diunduh terverifikasi saat pemasangan pertama, izin cleartext loopback untuk bridge AI lokal"
+    "urlApk":  "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.5/FatkhurMoney-v2.2.5.apk",
+    "urlRelease":  "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.5",
+    "versionCode":  14,
+    "catatan":  "Perbaiki SHA-256 bun: konstanta 65 karakter (salah ketik) diperbaiki menjadi 64 karakter. Gate ukuran + CRC32 entri + SHA-256 hasil ekstrak. Rootfs Ubuntu dan bun diunduh terverifikasi saat pemasangan pertama; APK ~20 MB.",
+    "versiTerbaru":  "2.2.5"
 }
