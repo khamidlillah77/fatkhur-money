@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 /**
  * Mesin AI lokal yang tertanam penuh di APK: shell Ubuntu (rootfs) + Bun + bridge.
@@ -270,56 +272,37 @@ public final class MesinAi {
         t.start();
     }
 
-    /** Temukan libproot.so: cari di nativeLibraryDir (rekursif + subdir), terakhir ekstraksi dari asset. */
+    /** Temukan libproot.so: hanya nativeLibraryDir (direktori satu-satunya yang executable di Android 10+).
+     *  Cari rekursif; bila belum ada, ekstrak dari APK zip ke nativeLibraryDir itu sendiri. */
     private static File cariProot(Context ctx) {
         String libDir = ctx.getApplicationInfo().nativeLibraryDir;
-        if (libDir != null) {
-            File libDirFile = new File(libDir);
+        if (libDir == null) return null;
+        File libDirFile = new File(libDir);
 
-            // 1. Langsung di nativeLibraryDir
-            File proot = new File(libDirFile, "libproot.so");
-            if (proot.exists() && proot.isFile()) return proot;
-
-            // 2. Subdirektori nativeLibraryDir (kadang nativeLibraryDir = parent lib/, libs di lib/arm64-v8a/)
-            File[] subs = libDirFile.listFiles();
-            if (subs != null) {
-                for (File sub : subs) {
-                    if (sub.isDirectory()) {
-                        File p = new File(sub, "libproot.so");
-                        if (p.exists() && p.isFile()) return p;
-                    }
-                }
-            }
-
-            // 3. Rekursif penuh di nativeLibraryDir
-            File found = cariProotRekursif(libDirFile, "libproot.so");
-            if (found != null) return found;
+        // 1. Cari rekursif di nativeLibraryDir
+        File found = cariProotRekursif(libDirFile, "libproot.so");
+        if (found != null) {
+            found.setExecutable(true, false);
+            return found;
         }
 
-        // 4. Terpaksa: ekstraksi dari asset ke codeCacheDir (beberapa device izinkan eksekusi di sini)
+        // 2. Fallback: ekstrak lib/arm64-v8a/libproot.so dari APK ke nativeLibraryDir (exec OK)
         try {
-            File cc = ctx.getCodeCacheDir();
-            if (cc != null) {
-                File out = new File(cc, "libproot.so");
-                if (!out.exists()) {
-                    salinAsetKe(ctx, "native/libproot.so", out);
-                }
-                if (out.exists() && out.isFile()) {
+            String apk = ctx.getApplicationInfo().sourceDir;
+            try (ZipFile zip = new ZipFile(apk)) {
+                ZipEntry ent = zip.getEntry("lib/arm64-v8a/libproot.so");
+                if (ent != null) {
+                    libDirFile.mkdirs();
+                    File out = new File(libDirFile, "libproot.so");
+                    try (InputStream in = zip.getInputStream(ent);
+                         FileOutputStream fos = new FileOutputStream(out)) {
+                        byte[] buf = new byte[1 << 16];
+                        int n;
+                        while ((n = in.read(buf)) > 0) fos.write(buf, 0, n);
+                    }
                     out.setExecutable(true, false);
-                    return out;
+                    if (out.exists() && out.isFile()) return out;
                 }
-            }
-        } catch (Exception ignored) { }
-
-        // 5. Terakhir: filesDir
-        try {
-            File out = new File(ctx.getFilesDir(), "libproot.so");
-            if (!out.exists()) {
-                salinAsetKe(ctx, "native/libproot.so", out);
-            }
-            if (out.exists() && out.isFile()) {
-                out.setExecutable(true, false);
-                return out;
             }
         } catch (Exception ignored) { }
 
