@@ -1,7 +1,7 @@
 {
-    "versiTerbaru":  "2.2.9",
-    "versionCode":  18,
-    "urlApk":  "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.9/FatkhurMoney-v2.2.9.apk",
-    "urlRelease":  "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.9",
-    "catatan":  "Perbaikan bug widget Tagihan Rutin: tabel data dibuat untuk pengguna lama. Widget: Pengeluaran (total + daftar + tambah), Tagihan Rutin/Cicilan (target + bayar harian/mingguan/bulanan), dan Kustom (budget bulanan / target tabungan)."
+    "versiTerbaru":  "2.2.10",
+    "versionCode":  19,
+    "urlApk":  "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.10/FatkhurMoney-v2.2.10.apk",
+    "urlRelease":  "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.10",
+    "catatan":  "AI asisten keuangan: otomatis membaca data (saldo, pemasukan/pengeluaran, budget, hutang, cicilan, target). Model acak dari yang bisa diakses + fallback otomatis (pilih manual tetap ada). Scan struk kirim gambar ke model vision, fallback ke beberapa model lalu parser lokal."
 }
