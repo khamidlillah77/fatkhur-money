@@ -15,6 +15,8 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -54,6 +56,9 @@ public final class MesinAi {
     private static final AtomicBoolean dibatalkan = new AtomicBoolean(false);
     /** Callback yang menunggu hasil pemasangan yang sedang berjalan (mis. rotasi layar). */
     private static final List<Status> tertunda = new ArrayList<>();
+    /** Cuplikan output proot/bun terakhir untuk pesan diagnostik. */
+    private static final Deque<String> logBaris = new ArrayDeque<>();
+    private static final int LOG_MAKS = 40;
 
     private MesinAi() { }
 
@@ -232,10 +237,10 @@ public final class MesinAi {
         cmd.add(proot.getAbsolutePath());
         cmd.add("--link2symlink");
         cmd.add("-r"); cmd.add(rootfs.getAbsolutePath());
-        cmd.add("-b"); cmd.add("/dev"); cmd.add("/dev");
-        cmd.add("-b"); cmd.add("/proc"); cmd.add("/proc");
-        cmd.add("-b"); cmd.add("/sys"); cmd.add("/sys");
-        cmd.add("-b"); cmd.add(bridge.getAbsolutePath()); cmd.add("/bridge");
+        cmd.add("-b"); cmd.add("/dev:/dev");
+        cmd.add("-b"); cmd.add("/proc:/proc");
+        cmd.add("-b"); cmd.add("/sys:/sys");
+        cmd.add("-b"); cmd.add(bridge.getAbsolutePath() + ":/bridge");
         cmd.add("-w"); cmd.add("/bridge");
         // env
         cmd.add("/usr/bin/env");
@@ -249,15 +254,19 @@ public final class MesinAi {
         cmd.add("/usr/bin/bun");
         cmd.add("server.js");
 
+        File tmp = new File(root, "tmp");
+        tmp.mkdirs();
+
         ProcessBuilder pb = new ProcessBuilder(cmd);
         pb.directory(root);
         pb.redirectErrorStream(true);
-        pb.environment().put("PROOT_TMP_DIR", new File(root, "tmp").getAbsolutePath());
+        pb.environment().put("PROOT_TMP_DIR", tmp.getAbsolutePath());
         pb.environment().put("PROOT_NO_SECCOMP", "1");
         Log.i(TAG, "menjalankan: " + String.join(" ", cmd));
+        synchronized (logBaris) { logBaris.clear(); }
         proses = pb.start();
 
-        // log ringkas ke logcat (bukan tampil ke user)
+        // tangkap output (proot/bun) ke logcat + simpan cuplikan utk pesan gagal
         final InputStream out = proses.getInputStream();
         Thread t = new Thread(() -> {
             try (BufferedReader r = new BufferedReader(new InputStreamReader(out))) {
@@ -265,11 +274,27 @@ public final class MesinAi {
                 int n = 0;
                 while ((baris = r.readLine()) != null && n++ < 400) {
                     Log.i(TAG, "bun| " + baris);
+                    synchronized (logBaris) {
+                        logBaris.addLast(baris);
+                        while (logBaris.size() > LOG_MAKS) logBaris.removeFirst();
+                    }
                 }
             } catch (Exception ignored) { }
         });
         t.setDaemon(true);
         t.start();
+    }
+
+    private static String cuplikanLog() {
+        synchronized (logBaris) {
+            if (logBaris.isEmpty()) return "";
+            StringBuilder sb = new StringBuilder();
+            for (String s : logBaris) {
+                if (sb.length() > 0) sb.append(" | ");
+                sb.append(s.trim());
+            }
+            return sb.toString();
+        }
     }
 
     /** Temukan libproot.so: hanya nativeLibraryDir (direktori satu-satunya yang executable di Android 10+).
@@ -344,7 +369,11 @@ public final class MesinAi {
             if (!proses.isAlive()) {
                 Integer exit = null;
                 try { exit = proses.exitValue(); } catch (Exception ignored) { }
-                return "proses berhenti (exit=" + exit + ")";
+                // beri waktu thread pembaca log menuntaskan sisa output
+                try { Thread.sleep(400); } catch (InterruptedException ignored) { }
+                String cuplik = cuplikanLog();
+                return "proses berhenti (exit=" + exit + ")"
+                    + (cuplik.isEmpty() ? "" : ": " + cuplik);
             }
             if (serverHidup()) return null;
             Thread.sleep(tidur);
