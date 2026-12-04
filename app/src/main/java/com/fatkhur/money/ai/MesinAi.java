@@ -20,6 +20,8 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 /**
  * Mesin AI lokal yang tertanam penuh di APK: shell Ubuntu (rootfs) + Bun + bridge.
@@ -221,19 +223,11 @@ public final class MesinAi {
         File rootfs = new File(root, "rootfs");
         File bridge = new File(root, "bridge");
 
-        // proot dijalankan dari nativeLibraryDir (satu-satunya yang boleh exec)
-        String libDir = ctx.getApplicationInfo().nativeLibraryDir;
-        File proot = new File(libDir, "libproot.so");
-        if (!proot.exists()) {
-            // sebagian device mengekstrak dgn nama lain / belum: cari
-            File[] kandidat = new File(libDir).listFiles();
-            if (kandidat != null) {
-                for (File f : kandidat) {
-                    if (f.getName().startsWith("libproot")) { proot = f; break; }
-                }
-            }
+        // proot dijalankan dari nativeLibraryDir (satu-satunya yang boleh exec di Android 10+)
+        File proot = cariProot(ctx);
+        if (proot == null) {
+            throw new IllegalStateException("libproot.so tidak ditemukan");
         }
-        if (!proot.exists()) throw new IllegalStateException("libproot.so tidak ditemukan di " + libDir);
 
         List<String> cmd = new ArrayList<>();
         cmd.add(proot.getAbsolutePath());
@@ -277,6 +271,43 @@ public final class MesinAi {
         });
         t.setDaemon(true);
         t.start();
+    }
+
+    /** Temukan libproot.so di nativeLibraryDir; bila belum diekstrak paket manager, salin dari APK zip. */
+    private static File cariProot(Context ctx) throws Exception {
+        String libDir = ctx.getApplicationInfo().nativeLibraryDir;
+        File libDirFile = new File(libDir);
+        File proot = new File(libDirFile, "libproot.so");
+        if (proot.exists() && proot.isFile()) return proot;
+
+        // fallback: cari nama yang mirip di nativeLibraryDir
+        File[] kandidat = libDirFile.listFiles();
+        if (kandidat != null) {
+            for (File f : kandidat) {
+                if (f.getName().startsWith("libproot") && f.isFile()) return f;
+            }
+        }
+
+        // fallback terakhir: ekstrak lib/arm64-v8a/libproot.so dari APK ke nativeLibraryDir
+        try {
+            String apk = ctx.getApplicationInfo().sourceDir;
+            try (ZipFile zip = new ZipFile(apk)) {
+                ZipEntry ent = zip.getEntry("lib/arm64-v8a/libproot.so");
+                if (ent != null) {
+                    libDirFile.mkdirs();
+                    File out = new File(libDirFile, "libproot.so");
+                    try (InputStream in = zip.getInputStream(ent);
+                         FileOutputStream fos = new FileOutputStream(out)) {
+                        byte[] buf = new byte[1 << 16];
+                        int n;
+                        while ((n = in.read(buf)) > 0) fos.write(buf, 0, n);
+                    }
+                    out.setExecutable(true, false);
+                    if (out.exists() && out.isFile()) return out;
+                }
+            }
+        } catch (Exception ignored) { }
+        return null;
     }
 
     /** null = siap; selain itu pesan kegagalan. */
