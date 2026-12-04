@@ -1,7 +1,7 @@
 {
-  "versiTerbaru": "2.2.2",
-  "versionCode": 11,
-  "urlApk": "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.2/FatkhurMoney-v2.2.2.apk",
-  "urlRelease": "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.2",
-  "catatan": "Fitur: Mesin AI lokal (Tanya AI, OCR struk), FAB drag, Kesehatan Keuangan di Beranda, dedupe & perbaikan kategori/dompet"
+  "versiTerbaru": "2.2.4",
+  "versionCode": 13,
+  "urlApk": "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.4/FatkhurMoney-v2.2.4.apk",
+  "urlRelease": "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.4",
+  "catatan": "APK turun ~100 MB ke ~20 MB: rootfs Ubuntu dan bun diunduh terverifikasi saat pemasangan pertama, izin cleartext loopback untuk bridge AI lokal"
 }
