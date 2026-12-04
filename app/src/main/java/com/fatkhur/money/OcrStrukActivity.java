@@ -140,26 +140,34 @@ public class OcrStrukActivity extends AppCompatActivity {
     /** Coba parse via AI lokal (akurat); gagal → parser lokal. */
     private void parseDenganAi(List<String> baris) {
         progress.setVisibility(View.VISIBLE);
-        TanyaAiActivity.strukturkanStruk(baris, hasil -> {
-            progress.setVisibility(View.GONE);
-            if (hasil != null && !hasil.isEmpty()) {
-                items.clear();
-                for (TanyaAiActivity.ParserStrukHasil h : hasil) {
-                    if (h.harga > 0 && h.nama != null && h.nama.length() >= 2) {
-                        items.add(new ParserStruk.Item(h.nama, h.harga, ""));
+        // Pastikan mesin AI benar-benar menyala sebelum meminta parsing struk.
+        com.fatkhur.money.ai.MesinAi.mulai(this, new com.fatkhur.money.ai.MesinAi.Status() {
+            @Override public void onProgres(int persen, String pesan) { }
+
+            @Override public void onSelesai(boolean sukses, String pesan) {
+                TanyaAiActivity.strukturkanStruk(baris, hasil -> {
+                    progress.setVisibility(View.GONE);
+                    if (hasil != null && !hasil.isEmpty()) {
+                        items.clear();
+                        for (TanyaAiActivity.ParserStrukHasil h : hasil) {
+                            if (h.harga > 0 && h.nama != null && h.nama.length() >= 2) {
+                                items.add(new ParserStruk.Item(h.nama, h.harga, ""));
+                            }
+                        }
+                        adapter.notifyDataSetChanged();
+                        isiTotalOtomatis();
+                        return;
                     }
-                }
-                adapter.notifyDataSetChanged();
-                isiTotalOtomatis();
-                return;
-            }
-            // fallback: parser lokal
-            items.clear();
-            items.addAll(ParserStruk.parse(baris));
-            adapter.notifyDataSetChanged();
-            isiTotalOtomatis();
-            if (items.isEmpty()) {
-                Toast.makeText(this, "Tidak ada item terdeteksi. Cek kualitas foto.", Toast.LENGTH_LONG).show();
+                    // fallback: parser lokal
+                    items.clear();
+                    items.addAll(ParserStruk.parse(baris));
+                    adapter.notifyDataSetChanged();
+                    isiTotalOtomatis();
+                    if (items.isEmpty()) {
+                        Toast.makeText(OcrStrukActivity.this,
+                            "Tidak ada item terdeteksi. Cek kualitas foto.", Toast.LENGTH_LONG).show();
+                    }
+                });
             }
         });
     }

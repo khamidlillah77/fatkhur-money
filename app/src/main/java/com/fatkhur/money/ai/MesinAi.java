@@ -50,6 +50,8 @@ public final class MesinAi {
     private static final ExecutorService EKSEKUTOR = Executors.newSingleThreadExecutor();
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static final AtomicBoolean dibatalkan = new AtomicBoolean(false);
+    /** Callback yang menunggu hasil pemasangan yang sedang berjalan (mis. rotasi layar). */
+    private static final List<Status> tertunda = new ArrayList<>();
 
     private MesinAi() { }
 
@@ -68,19 +70,28 @@ public final class MesinAi {
         return proses != null && proses.isAlive() && serverHidup();
     }
 
-    /** Mulai mesin. Idempoten & aman dipanggil berkali-kali. */
+    /** Mulai mesin. Idempoten & aman dipanggil berkali-kali (termasuk selama pemasangan). */
     public static synchronized void mulai(Context ctx, Status cb) {
         if (berjalan()) {
             kirim(cb, 100, "AI siap");
-            cb.onSelesai(true, "siap");
+            UI.post(() -> cb.onSelesai(true, "siap"));
             return;
         }
-        if (sedangJalan) return;
+        if (sedangJalan) {
+            tertunda.add(cb);
+            return;
+        }
         sedangJalan = true;
         dibatalkan.set(false);
         final Context app = ctx.getApplicationContext();
 
         EKSEKUTOR.execute(() -> {
+            // semua callback yang ingin diberitahu hasilnya (asli + yang tertunda selama pemasangan)
+            List<Status> semua = new ArrayList<>();
+            semua.add(cb);
+            semua.addAll(tertunda);
+            tertunda.clear();
+
             boolean sukses = false;
             String pesan = "AI siap";
             try {
@@ -103,10 +114,11 @@ public final class MesinAi {
                     + (e.getMessage() == null ? "" : (" - " + e.getMessage()));
             }
             sedangJalan = false;
-            if (sukses) kirim(cb, 100, "AI siap");
             final boolean s = sukses;
             final String p = pesan;
-            UI.post(() -> cb.onSelesai(s, p));
+            UI.post(() -> {
+                for (Status s2 : semua) s2.onSelesai(s, p);
+            });
         });
     }
 
@@ -227,7 +239,6 @@ public final class MesinAi {
         List<String> cmd = new ArrayList<>();
         cmd.add(proot.getAbsolutePath());
         cmd.add("--link2symlink");
-        cmd.add("-0");
         cmd.add("-r"); cmd.add(rootfs.getAbsolutePath());
         cmd.add("-b"); cmd.add("/dev"); cmd.add("/dev");
         cmd.add("-b"); cmd.add("/proc"); cmd.add("/proc");
