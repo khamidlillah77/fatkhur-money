@@ -37,7 +37,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="⏰ Tagihan Rutin"
+            android:text="🧾 Tagihan Bulanan"
             android:textColor="@color/on_surface"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -55,6 +55,37 @@
             android:layout_marginTop="12dp"
             android:backgroundTint="@color/primary"
             android:text="+ Tambah Tagihan" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="💳 Tagihan Rutin (Cicilan)"
+            android:textColor="@color/on_surface"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Punya target (mis. hutang 15jt), dibayar tiap hari/minggu/bulan."
+            android:textColor="@color/muted"
+            android:textSize="12sp" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rv_rutin"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" />
+
+        <Button
+            android:id="@+id/btn_tambah_rutin"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:backgroundTint="@color/primary"
+            android:text="+ Tambah Tagihan Rutin / Cicilan" />
 
         <TextView
             android:layout_width="wrap_content"
