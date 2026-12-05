@@ -56,22 +56,9 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
-        android:text="Ketik nominal → simpan, tanpa buka app:"
+        android:text="Catat cepat, tanpa buka app:"
         android:textColor="@color/widget_muted"
         android:textSize="10sp" />
-
-    <EditText
-        android:id="@+id/w_nominal"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:background="@drawable/widget_btn_netral"
-        android:hint="Rp 0"
-        android:inputType="number"
-        android:padding="10dp"
-        android:textColor="@color/widget_text"
-        android:textColorHint="@color/widget_muted"
-        android:textSize="16sp" />
 
     <LinearLayout
         android:id="@+id/btn_simpan"
@@ -86,7 +73,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="💾  Simpan"
+            android:text="Simpan"
             android:textColor="@color/widget_text"
             android:textSize="12sp"
             android:textStyle="bold" />
