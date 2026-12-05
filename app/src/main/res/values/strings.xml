@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Fatkhur Money</string>
+    <string name="app_name">Harta Manager</string>
     <string name="total_saldo">Total Saldo</string>
     <string name="masuk_bulan_ini">Masuk bulan ini</string>
     <string name="keluar_bulan_ini">Keluar bulan ini</string>
