@@ -51,6 +51,7 @@ public class OcrStrukActivity extends AppCompatActivity {
 
     private ImageView ivStruk;
     private ProgressBar progress;
+    private Bitmap bitmapTerakhir;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -115,6 +116,7 @@ public class OcrStrukActivity extends AppCompatActivity {
                 return;
             }
             ivStruk.setImageBitmap(bmp);
+            bitmapTerakhir = bmp;
             recognizer.process(InputImage.fromBitmap(bmp, 0))
                 .addOnSuccessListener(text -> {
                     progress.setVisibility(View.GONE);
@@ -145,7 +147,7 @@ public class OcrStrukActivity extends AppCompatActivity {
             @Override public void onProgres(int persen, String pesan) { }
 
             @Override public void onSelesai(boolean sukses, String pesan) {
-                TanyaAiActivity.strukturkanStruk(baris, hasil -> {
+                TanyaAiActivity.strukturkanStruk(bitmapTerakhir, baris, hasil -> {
                     progress.setVisibility(View.GONE);
                     if (hasil != null && !hasil.isEmpty()) {
                         items.clear();
