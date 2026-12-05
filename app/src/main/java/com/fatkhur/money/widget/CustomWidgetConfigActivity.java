@@ -38,7 +38,7 @@ public class CustomWidgetConfigActivity extends AppCompatActivity {
 
         new AlertDialog.Builder(this)
             .setTitle("Tampilkan apa?")
-            .setItems(new String[]{"📊 Budget bulanan kategori", "🎯 Target tabungan"}, (d, w) -> {
+            .setItems(new String[]{"Budget bulanan kategori", "Target tabungan"}, (d, w) -> {
                 if (w == 0) pilihBudget();
                 else pilihTarget();
             })
@@ -54,7 +54,7 @@ public class CustomWidgetConfigActivity extends AppCompatActivity {
             return;
         }
         String[] nama = new String[kat.size()];
-        for (int i = 0; i < kat.size(); i++) nama[i] = kat.get(i).ikon + " " + kat.get(i).nama;
+        for (int i = 0; i < kat.size(); i++) nama[i] = kat.get(i).nama;
         new AlertDialog.Builder(this)
             .setTitle("Pilih kategori")
             .setItems(nama, (d, w) -> pastikanBudget(kat.get(w)))
@@ -70,7 +70,7 @@ public class CustomWidgetConfigActivity extends AppCompatActivity {
         et.setHint("Batas per bulan, contoh 1000000");
         et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         new AlertDialog.Builder(this)
-            .setTitle("Budget: " + k.ikon + " " + k.nama)
+            .setTitle("Budget: " + k.nama)
             .setView(et)
             .setPositiveButton("Simpan", (d, w) -> {
                 try {
@@ -96,7 +96,7 @@ public class CustomWidgetConfigActivity extends AppCompatActivity {
             return;
         }
         String[] nama = new String[l.size()];
-        for (int i = 0; i < l.size(); i++) nama[i] = l.get(i).ikon + " " + l.get(i).nama;
+        for (int i = 0; i < l.size(); i++) nama[i] = l.get(i).nama;
         new AlertDialog.Builder(this)
             .setTitle("Pilih target")
             .setItems(nama, (d, w) -> simpan(1, l.get(w).id))

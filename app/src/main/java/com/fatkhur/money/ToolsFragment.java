@@ -90,7 +90,7 @@ public class ToolsFragment extends Fragment {
         if (!isAdded()) return;
         List<Kategori> kat = db.kategoriByJenis(DbHelper.JENIS_KELUAR);
         String[] nama = new String[kat.size()];
-        for (int i = 0; i < kat.size(); i++) nama[i] = kat.get(i).ikon + " " + kat.get(i).nama;
+        for (int i = 0; i < kat.size(); i++) nama[i] = kat.get(i).nama;
 
         new AlertDialog.Builder(requireContext())
             .setTitle("Atur budget kategori")
@@ -109,7 +109,7 @@ public class ToolsFragment extends Fragment {
         }
 
         new AlertDialog.Builder(requireContext())
-            .setTitle("Budget: " + k.ikon + " " + k.nama)
+            .setTitle("Budget: " + k.nama)
             .setView(et)
             .setPositiveButton("Simpan", (d, w) -> {
                 try {
@@ -186,16 +186,28 @@ public class ToolsFragment extends Fragment {
             long terpakai = pakai.getOrDefault(b.kategoriId, 0L);
             int persen = (int) Math.min(100, terpakai * 100 / b.batas);
 
-            h.ikon.setText(k.ikon);
+            IkonKategori.tampilkan(h.gambar, h.ikon, k.ikon);
             h.nama.setText(k.nama);
             h.nilai.setText(Util.rupiah(terpakai) + " / " + Util.rupiah(b.batas));
             h.bar.setProgress(persen);
 
             boolean lewat = terpakai >= b.batas;
             boolean hampir = persen >= 80;
-            h.status.setText(lewat ? "⚠ Melebihi budget!"
-                : hampir ? "⚠ Hampir habis (" + persen + "%)"
+            h.status.setText(lewat ? "Melebihi budget!"
+                : hampir ? "Hampir habis (" + persen + "%)"
                 : "Sisa " + Util.rupiah(Math.max(0, b.batas - terpakai)));
+            if (lewat || hampir) {
+                android.graphics.drawable.Drawable peringatan =
+                    androidx.core.content.ContextCompat.getDrawable(ctx, R.drawable.ic_biz_peringatan);
+                int s = (int) (12 * ctx.getResources().getDisplayMetrics().density);
+                if (peringatan != null) peringatan.setBounds(0, 0, s, s);
+                h.status.setCompoundDrawables(peringatan, null, null, null);
+                h.status.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(
+                    ctx.getColor(lewat ? R.color.expense : R.color.warning)));
+                h.status.setCompoundDrawablePadding((int) (4 * ctx.getResources().getDisplayMetrics().density));
+            } else {
+                h.status.setCompoundDrawables(null, null, null, null);
+            }
             h.status.setTextColor(ctx.getColor(lewat || hampir ? R.color.expense : R.color.muted));
             h.bar.setProgressTintList(android.content.res.ColorStateList.valueOf(
                 ctx.getColor(lewat ? R.color.expense : hampir ? Color.rgb(253, 203, 110) : R.color.income)));
@@ -220,11 +232,13 @@ public class ToolsFragment extends Fragment {
 
     static class BudgetHolder extends RecyclerView.ViewHolder {
         TextView ikon, nama, nilai, status;
+        android.widget.ImageView gambar;
         ProgressBar bar;
 
         BudgetHolder(View v) {
             super(v);
             ikon = v.findViewById(R.id.tv_b_ikon);
+            gambar = v.findViewById(R.id.iv_b_ikon);
             nama = v.findViewById(R.id.tv_b_nama);
             nilai = v.findViewById(R.id.tv_b_nilai);
             status = v.findViewById(R.id.tv_b_status);
@@ -254,7 +268,7 @@ public class ToolsFragment extends Fragment {
         @Override
         public void onBindViewHolder(@NonNull TagihanHolder h, int pos) {
             Tagihan t = data.get(pos);
-            h.nama.setText("🧾 " + t.nama);
+            h.nama.setText(t.nama);
             String kapan = t.terakhirDicatat == 0 ? "belum pernah dicatat"
                 : "terakhir: " + Util.tanggal(t.terakhirDicatat);
             h.sub.setText("Tgl " + t.hariKe + " tiap bulan · " + namaDompet(t.dompetId) + " · " + kapan);
@@ -344,7 +358,7 @@ public class ToolsFragment extends Fragment {
         et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
 
         new AlertDialog.Builder(requireContext())
-            .setTitle("🎯 " + nama)
+            .setTitle(nama)
             .setView(et)
             .setPositiveButton("Simpan", (d, w) -> {
                 try {
@@ -391,7 +405,7 @@ public class ToolsFragment extends Fragment {
         String[] nama = new String[sumber.size()];
         for (int i = 0; i < sumber.size(); i++) {
             Dompet d = sumber.get(i);
-            nama[i] = "👛 " + d.nama + " · " + Util.rupiah(db.saldoDompet(d));
+            nama[i] = d.nama + " · " + Util.rupiah(db.saldoDompet(d));
         }
         sp.setAdapter(new ArrayAdapter<>(requireContext(),
             android.R.layout.simple_spinner_dropdown_item, nama));
@@ -405,7 +419,7 @@ public class ToolsFragment extends Fragment {
         kotak.addView(et);
 
         new AlertDialog.Builder(requireContext())
-            .setTitle(t.ikon + " " + t.nama + " · " + Util.rupiah(t.terkumpul) + " / " + Util.rupiah(t.nominalTarget))
+            .setTitle(t.nama + " · " + Util.rupiah(t.terkumpul) + " / " + Util.rupiah(t.nominalTarget))
             .setView(kotak)
             .setPositiveButton("Setor", (d, w) -> {
                 int pos = sp.getSelectedItemPosition();
@@ -434,7 +448,7 @@ public class ToolsFragment extends Fragment {
                 WidgetUpdater.updateAll(requireContext());
                 Toast.makeText(requireContext(), "Disetor " + Util.rupiah(disetor) + " ke tabungan", Toast.LENGTH_SHORT).show();
                 if (t.terkumpul + disetor >= t.nominalTarget) {
-                    Toast.makeText(requireContext(), "🎉 Target \"" + t.nama + "\" tercapai!", Toast.LENGTH_LONG).show();
+                    Toast.makeText(requireContext(), "Target \"" + t.nama + "\" tercapai!", Toast.LENGTH_LONG).show();
                 }
                 refresh();
             })
@@ -468,8 +482,9 @@ public class ToolsFragment extends Fragment {
         @Override
         public void onBindViewHolder(@NonNull ToolsFragment.TargetHolder h, int pos) {
             Target t = data.get(pos);
-            h.ikon.setText(t.ikon);
-            h.nama.setText(t.nama + (t.selesai ? "  ✅" : ""));
+            IkonKategori.tampilkan(h.gambar, h.ikon, t.ikon);
+            h.nama.setText(t.nama);
+            h.lunas.setVisibility(t.selesai ? View.VISIBLE : View.GONE);
             h.nilai.setText(Util.rupiah(t.terkumpul) + " / " + Util.rupiah(t.nominalTarget));
             h.persen.setText(t.persen() + "%");
             h.bar.setProgress(t.persen());
@@ -503,11 +518,14 @@ public class ToolsFragment extends Fragment {
 
     static class TargetHolder extends RecyclerView.ViewHolder {
         TextView ikon, nama, nilai, persen, btnSetor, btnHapus;
+        android.widget.ImageView gambar, lunas;
         ProgressBar bar;
 
         TargetHolder(View v) {
             super(v);
             ikon = v.findViewById(R.id.tv_tg_ikon);
+            gambar = v.findViewById(R.id.iv_tg_ikon);
+            lunas = v.findViewById(R.id.iv_tg_lunas);
             nama = v.findViewById(R.id.tv_tg_nama);
             nilai = v.findViewById(R.id.tv_tg_nilai);
             persen = v.findViewById(R.id.tv_tg_persen);
@@ -524,8 +542,8 @@ public class ToolsFragment extends Fragment {
 
     private String namaDompet(long id) {
         long dipakai = id > 0 ? id : dompetPertama();
-        if (dipakai <= 0) return "👛 —";
-        return "👛 " + db.dompetById(dipakai).nama;
+        if (dipakai <= 0) return "—";
+        return db.dompetById(dipakai).nama;
     }
 
     private void isiSpinnerDompet(Spinner sp, long selectedId) {
@@ -534,7 +552,7 @@ public class ToolsFragment extends Fragment {
         int idx = 0;
         for (int i = 0; i < l.size(); i++) {
             Dompet d = l.get(i);
-            nama[i] = "👛 " + d.nama + " · " + Util.rupiah(db.saldoDompet(d));
+            nama[i] = d.nama + " · " + Util.rupiah(db.saldoDompet(d));
             if (d.id == selectedId) idx = i;
         }
         sp.setAdapter(new ArrayAdapter<>(requireContext(),
@@ -648,7 +666,8 @@ public class ToolsFragment extends Fragment {
         @Override
         public void onBindViewHolder(@NonNull RutinHolder h, int pos) {
             Rutin r = data.get(pos);
-            h.nama.setText(r.nama + (r.selesai ? "  ✅" : ""));
+            h.nama.setText(r.nama);
+            h.lunas.setVisibility(r.selesai ? View.VISIBLE : View.GONE);
             h.sub.setText("Cicilan " + Util.rupiah(r.perPeriode) + " / " + r.labelPeriode()
                 + " · " + namaDompet(r.dompetId));
             h.nilai.setText(Util.rupiah(r.terkumpul) + " / " + Util.rupiah(r.target));
@@ -682,11 +701,13 @@ public class ToolsFragment extends Fragment {
 
     static class RutinHolder extends RecyclerView.ViewHolder {
         TextView nama, sub, nilai, persen, bayar, hapus;
+        android.widget.ImageView lunas;
         ProgressBar bar;
 
         RutinHolder(View v) {
             super(v);
             nama = v.findViewById(R.id.tv_rt_nama);
+            lunas = v.findViewById(R.id.iv_rt_lunas);
             sub = v.findViewById(R.id.tv_rt_sub);
             nilai = v.findViewById(R.id.tv_rt_nilai);
             persen = v.findViewById(R.id.tv_rt_persen);

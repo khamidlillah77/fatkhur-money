@@ -47,7 +47,7 @@ public class RutinWidgetConfigActivity extends AppCompatActivity {
             Rutin r = list.get(i);
             nama[i] = r.nama + " · " + Util.rupiah(r.terkumpul) + "/" + Util.rupiah(r.target);
         }
-        nama[list.size()] = "＋ Tagihan rutin baru";
+        nama[list.size()] = "+ Tagihan rutin baru";
         new AlertDialog.Builder(this)
             .setTitle("Pilih tagihan rutin")
             .setItems(nama, (d, w) -> {
@@ -69,7 +69,7 @@ public class RutinWidgetConfigActivity extends AppCompatActivity {
         Spinner spDompet = v.findViewById(R.id.sp_r_dompet);
         List<Dompet> dompet = db.semuaDompet();
         String[] namaDompet = new String[dompet.size()];
-        for (int i = 0; i < dompet.size(); i++) namaDompet[i] = "👛 " + dompet.get(i).nama;
+        for (int i = 0; i < dompet.size(); i++) namaDompet[i] = dompet.get(i).nama;
         spDompet.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, namaDompet));
         new AlertDialog.Builder(this)
             .setView(v)

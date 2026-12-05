@@ -16,14 +16,18 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginEnd="6dp"
-            android:text="📷 Kamera" />
+            android:drawablePadding="8dp"
+            android:drawableStart="@drawable/ic_kamera"
+            android:text="Kamera" />
 
         <Button
             android:id="@+id/btn_galeri"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="🖼 Galeri" />
+            android:drawablePadding="8dp"
+            android:drawableStart="@drawable/ic_galeri"
+            android:text="Galeri" />
     </LinearLayout>
 
     <ImageView

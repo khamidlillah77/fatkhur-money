@@ -134,7 +134,7 @@ public class TanyaAiActivity extends AppCompatActivity {
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (models.isEmpty()) {
-                    status.setText("Tidak ada model. Tekan ↻ untuk coba lagi.");
+                    status.setText("Tidak ada model. Ketuk ikon muat ulang untuk coba lagi.");
                     return;
                 }
                 modelsTersedia.clear();
@@ -183,7 +183,7 @@ public class TanyaAiActivity extends AppCompatActivity {
         }
         et.setText("");
         riwayat.add(new ChatAdapter.Pesan("user", tanya));
-        riwayat.add(new ChatAdapter.Pesan("ai", "⏳ sedang berpikir…"));
+        riwayat.add(new ChatAdapter.Pesan("ai", "Sedang berpikir…"));
         chatAdapter.submit(riwayat);
         ((RecyclerView) findViewById(R.id.rv_chat)).scrollToPosition(riwayat.size() - 1);
 
@@ -207,7 +207,7 @@ public class TanyaAiActivity extends AppCompatActivity {
                 if (!riwayat.isEmpty()) riwayat.remove(riwayat.size() - 1);
                 if (fJawab == null) {
                     riwayat.add(new ChatAdapter.Pesan("ai",
-                        "⚠️ Gagal menjawab. Coba lagi atau tekan ↻ untuk muat ulang model."));
+                        "Gagal menjawab. Coba lagi, atau ketuk ikon muat ulang untuk memuat ulang model."));
                 } else {
                     riwayat.add(new ChatAdapter.Pesan("ai", fJawab));
                     if (fDipakai != null) {
@@ -237,7 +237,7 @@ public class TanyaAiActivity extends AppCompatActivity {
             int mulai = Math.max(0, snapshot.size() - 12);
             for (int i = mulai; i < snapshot.size(); i++) {
                 ChatAdapter.Pesan p = snapshot.get(i);
-                if ("ai".equals(p.dari) && p.teks.startsWith("⏳")) continue; // placeholder
+                if ("ai".equals(p.dari) && p.teks.startsWith("Sedang berpikir")) continue; // placeholder
                 JSONObject o = new JSONObject();
                 o.put("role", "ai".equals(p.dari) ? "assistant" : "user");
                 o.put("content", p.teks);

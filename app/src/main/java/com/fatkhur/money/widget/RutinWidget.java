@@ -37,13 +37,15 @@ public class RutinWidget extends AppWidgetProvider {
 
         if (r == null) {
             rv.setTextViewText(R.id.w_rutin_nama, "Tagihan Rutin");
-            rv.setTextViewText(R.id.w_rutin_sub, "Ketuk ⚙ untuk atur");
+            rv.setTextViewText(R.id.w_rutin_sub, "Ketuk Atur untuk mengatur");
             rv.setTextViewText(R.id.w_rutin_nilai, "—");
             rv.setProgressBar(R.id.w_rutin_bar, 100, 0, false);
             rv.setViewVisibility(R.id.w_rutin_bayar, View.GONE);
+            rv.setViewVisibility(R.id.w_rutin_lunas, View.GONE);
         } else {
             int persen = r.persen();
-            rv.setTextViewText(R.id.w_rutin_nama, r.nama + (r.selesai ? " ✅" : ""));
+            rv.setTextViewText(R.id.w_rutin_nama, r.nama);
+            rv.setViewVisibility(R.id.w_rutin_lunas, r.selesai ? View.VISIBLE : View.GONE);
             rv.setTextViewText(R.id.w_rutin_sub,
                 "Cicilan " + Util.rupiah(r.perPeriode) + " / " + r.labelPeriode());
             rv.setTextViewText(R.id.w_rutin_nilai,

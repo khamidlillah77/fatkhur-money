@@ -208,8 +208,11 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:background="?attr/selectableItemBackground"
+                        android:drawableEnd="@drawable/ic_chevron_kanan"
+                        android:drawablePadding="2dp"
+                        android:drawableTint="@color/primary"
                         android:padding="6dp"
-                        android:text="Buka →"
+                        android:text="Buka"
                         android:textColor="@color/primary"
                         android:textSize="12sp" />
                 </LinearLayout>

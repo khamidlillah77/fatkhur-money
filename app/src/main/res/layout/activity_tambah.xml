@@ -99,7 +99,9 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp"
         android:backgroundTint="@color/surface2"
-        android:text="📷  Scan Struk (OCR)"
+        android:drawablePadding="8dp"
+        android:drawableStart="@drawable/ic_aksi_scan"
+        android:text="Scan Struk (OCR)"
         android:textColor="@color/on_surface" />
 
     <LinearLayout

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/background"
@@ -11,13 +12,30 @@
         android:orientation="vertical"
         android:padding="16dp">
 
-        <TextView
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="⚡ Aksi Cepat"
-            android:textColor="@color/on_surface"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:background="@drawable/bg_ikon_kategori"
+                android:contentDescription="Ikon aksi cepat"
+                android:padding="7dp"
+                android:src="@drawable/ic_kilat"
+                app:tint="@color/primary" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:text="Aksi Cepat"
+                android:textColor="@color/on_surface"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+        </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -31,9 +49,11 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="?attr/selectableItemBackground"
+                android:drawablePadding="12dp"
+                android:drawableStart="@drawable/ic_aksi_transfer"
                 android:gravity="start|center_vertical"
                 android:padding="16dp"
-                android:text="↔ Transfer Antar Dompet"
+                android:text="Transfer Antar Dompet"
                 android:textColor="@color/on_surface" />
 
             <Button
@@ -41,9 +61,11 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="?attr/selectableItemBackground"
+                android:drawablePadding="12dp"
+                android:drawableStart="@drawable/ic_biz_kas"
                 android:gravity="start|center_vertical"
                 android:padding="16dp"
-                android:text="👛 Kelola Dompet"
+                android:text="Kelola Dompet"
                 android:textColor="@color/on_surface" />
 
             <Button
@@ -51,20 +73,39 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="?attr/selectableItemBackground"
+                android:drawablePadding="12dp"
+                android:drawableStart="@drawable/ic_kat_umum"
                 android:gravity="start|center_vertical"
                 android:padding="16dp"
-                android:text="🏷️ Kelola Kategori"
+                android:text="Kelola Kategori"
                 android:textColor="@color/on_surface" />
         </LinearLayout>
 
-        <TextView
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="🤝 Hutang &amp; Piutang"
-            android:textColor="@color/on_surface"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:background="@drawable/bg_ikon_kategori"
+                android:contentDescription="Ikon hutang piutang"
+                android:padding="7dp"
+                android:src="@drawable/ic_hutang"
+                app:tint="@color/primary" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:text="Hutang &amp; Piutang"
+                android:textColor="@color/on_surface"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+        </LinearLayout>
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rv_hutang"
@@ -98,14 +139,31 @@
                 android:textColor="@color/income" />
         </LinearLayout>
 
-        <TextView
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="⚙️ Lainnya"
-            android:textColor="@color/on_surface"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:background="@drawable/bg_ikon_kategori"
+                android:contentDescription="Ikon pengaturan"
+                android:padding="7dp"
+                android:src="@drawable/ic_atur"
+                app:tint="@color/primary" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:text="Lainnya"
+                android:textColor="@color/on_surface"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+        </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -119,9 +177,11 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="?attr/selectableItemBackground"
+                android:drawablePadding="12dp"
+                android:drawableStart="@drawable/ic_ai"
                 android:gravity="start|center_vertical"
                 android:padding="16dp"
-                android:text="🤖 Tanya AI Keuangan"
+                android:text="Tanya AI Keuangan"
                 android:textColor="@color/on_surface" />
 
             <Button
@@ -129,9 +189,11 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="?attr/selectableItemBackground"
+                android:drawablePadding="12dp"
+                android:drawableStart="@drawable/ic_kunci"
                 android:gravity="start|center_vertical"
                 android:padding="16dp"
-                android:text="🔒 PIN Keamanan"
+                android:text="PIN Keamanan"
                 android:textColor="@color/on_surface" />
 
             <Button
@@ -139,9 +201,11 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="?attr/selectableItemBackground"
+                android:drawablePadding="12dp"
+                android:drawableStart="@drawable/ic_unggah"
                 android:gravity="start|center_vertical"
                 android:padding="16dp"
-                android:text="💾 Backup Data (JSON)"
+                android:text="Backup Data (JSON)"
                 android:textColor="@color/on_surface" />
 
             <Button
@@ -149,9 +213,11 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="?attr/selectableItemBackground"
+                android:drawablePadding="12dp"
+                android:drawableStart="@drawable/ic_putar"
                 android:gravity="start|center_vertical"
                 android:padding="16dp"
-                android:text="♻️ Restore Data"
+                android:text="Restore Data"
                 android:textColor="@color/on_surface" />
 
             <Button
@@ -159,9 +225,11 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="?attr/selectableItemBackground"
+                android:drawablePadding="12dp"
+                android:drawableStart="@drawable/ic_berkas"
                 android:gravity="start|center_vertical"
                 android:padding="16dp"
-                android:text="📄 Export CSV"
+                android:text="Export CSV"
                 android:textColor="@color/on_surface" />
         </LinearLayout>
 

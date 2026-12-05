@@ -89,7 +89,7 @@ public final class PinHelper {
         et.setHint("Masukkan PIN");
         et.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         AlertDialog d = new AlertDialog.Builder(activity)
-            .setTitle("🔒 Harta Manager")
+            .setTitle("Harta Manager Terkunci")
             .setView(et)
             .setCancelable(false)
             .setPositiveButton("Buka", null)

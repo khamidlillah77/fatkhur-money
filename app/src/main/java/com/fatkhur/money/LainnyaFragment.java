@@ -76,7 +76,7 @@ public class LainnyaFragment extends Fragment {
             return;
         }
         String[] nama = new String[dompet.size()];
-        for (int i = 0; i < dompet.size(); i++) nama[i] = "👛 " + dompet.get(i).nama;
+        for (int i = 0; i < dompet.size(); i++) nama[i] = dompet.get(i).nama;
 
         new AlertDialog.Builder(requireContext())
             .setTitle("1/3 — Dari dompet mana?")
@@ -123,7 +123,7 @@ public class LainnyaFragment extends Fragment {
         if (!isAdded()) return;
         List<Dompet> dompet = db.semuaDompet();
         String[] nama = new String[dompet.size()];
-        for (int i = 0; i < dompet.size(); i++) nama[i] = "👛 " + dompet.get(i).nama + " — " + Util.rupiah(db.saldoDompet(dompet.get(i)));
+        for (int i = 0; i < dompet.size(); i++) nama[i] = dompet.get(i).nama + " — " + Util.rupiah(db.saldoDompet(dompet.get(i)));
 
         new AlertDialog.Builder(requireContext())
             .setTitle("Kelola Dompet")
@@ -181,7 +181,7 @@ public class LainnyaFragment extends Fragment {
         if (!isAdded()) return;
         List<Kategori> kat = db.kategoriByJenis(jenis);
         String[] nama = new String[kat.size()];
-        for (int i = 0; i < kat.size(); i++) nama[i] = kat.get(i).ikon + " " + kat.get(i).nama;
+        for (int i = 0; i < kat.size(); i++) nama[i] = kat.get(i).nama;
 
         new AlertDialog.Builder(requireContext())
             .setTitle("Kategori " + (jenis == 0 ? "Pengeluaran" : "Pemasukan"))
@@ -219,7 +219,7 @@ public class LainnyaFragment extends Fragment {
         View v = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_dompet, null, false);
         EditText nama = v.findViewById(R.id.et_d_nama);
         EditText saldo = v.findViewById(R.id.et_d_saldo);
-        ((TextView) v.findViewById(R.id.tv_d_judul)).setText("Edit Kategori: " + k.ikon + " " + k.nama);
+        ((TextView) v.findViewById(R.id.tv_d_judul)).setText("Edit Kategori: " + k.nama);
         nama.setText(k.nama);
         saldo.setVisibility(View.GONE);
 
@@ -299,7 +299,8 @@ public class LainnyaFragment extends Fragment {
             boolean piutang = t.jenis == 1;
             long sisa = t.nominal - t.terbayar;
 
-            h.ikon.setText(piutang ? "💚" : "❤️");
+            h.ikon.setImageResource(piutang ? R.drawable.ic_aksi_masuk : R.drawable.ic_aksi_keluar);
+            h.ikon.setColorFilter(ctx.getColor(piutang ? R.color.income : R.color.expense));
             h.nama.setText(t.nama + (piutang ? " (dipinjami)" : " (hutang)"));
             String sub = Util.rupiah(sisa) + " tersisa dari " + Util.rupiah(t.nominal)
                 + " · " + namaDompet(t.dompetId);
@@ -344,12 +345,13 @@ public class LainnyaFragment extends Fragment {
     }
 
     static class HutangHolder extends RecyclerView.ViewHolder {
-        TextView ikon, nama, sub;
+        TextView nama, sub;
+        android.widget.ImageView ikon;
         View bayar;
 
         HutangHolder(View v) {
             super(v);
-            ikon = v.findViewById(R.id.tv_h_ikon);
+            ikon = v.findViewById(R.id.iv_h_ikon);
             nama = v.findViewById(R.id.tv_h_nama);
             sub = v.findViewById(R.id.tv_h_sub);
             bayar = v.findViewById(R.id.btn_bayar);
@@ -373,8 +375,8 @@ public class LainnyaFragment extends Fragment {
 
     private String namaDompet(long id) {
         long dipakai = id > 0 ? id : dompetPertama();
-        if (dipakai <= 0) return "👛 —";
-        return "👛 " + db.dompetById(dipakai).nama;
+        if (dipakai <= 0) return "—";
+        return db.dompetById(dipakai).nama;
     }
 
     private void isiSpinnerDompet(Spinner sp, long selectedId) {
@@ -383,7 +385,7 @@ public class LainnyaFragment extends Fragment {
         int idx = 0;
         for (int i = 0; i < l.size(); i++) {
             Dompet d = l.get(i);
-            nama[i] = "👛 " + d.nama + " · " + Util.rupiah(db.saldoDompet(d));
+            nama[i] = d.nama + " · " + Util.rupiah(db.saldoDompet(d));
             if (d.id == selectedId) idx = i;
         }
         sp.setAdapter(new ArrayAdapter<>(requireContext(),

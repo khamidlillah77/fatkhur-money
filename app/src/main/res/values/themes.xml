@@ -45,13 +45,8 @@
         <item name="android:padding">15dp</item>
     </style>
 
-    <style name="IkonAksi">
-        <item name="android:layout_width">56dp</item>
-        <item name="android:layout_height">56dp</item>
-        <item name="android:gravity">center</item>
-        <item name="android:textSize">22sp</item>
-        <item name="android:background">@drawable/bg_ikon_bulat</item>
-    </style>
+    <!-- Style IkonAksi berbasis emoji dihapus di tahap 3: tidak ada lagi pemakai,
+         semua ikon UI sudah vektor (IkonAksiVektor / tile bg_ikon_kategori). -->
 
     <style name="TeksAksi">
         <item name="android:layout_width">match_parent</item>

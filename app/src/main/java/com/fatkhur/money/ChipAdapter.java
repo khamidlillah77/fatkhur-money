@@ -1,10 +1,13 @@
 package com.fatkhur.money;
 
+import android.content.res.ColorStateList;
+import android.graphics.drawable.Drawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
+import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
@@ -22,14 +25,25 @@ public class ChipAdapter<T> extends RecyclerView.Adapter<ChipAdapter.Holder> {
         void pick(T item);
     }
 
+    /** Penyedia ikon vektor opsional per item (0 = tanpa ikon vektor). */
+    public interface Ikon<T> {
+        @DrawableRes int res(T item);
+    }
+
     private final List<T> data = new ArrayList<>();
     private final Label<T> label;
     private final OnPick<T> onPick;
+    private final Ikon<T> ikon;
     private int selected = 0;
 
     public ChipAdapter(Label<T> label, OnPick<T> onPick) {
+        this(label, onPick, null);
+    }
+
+    public ChipAdapter(Label<T> label, OnPick<T> onPick, Ikon<T> ikon) {
         this.label = label;
         this.onPick = onPick;
+        this.ikon = ikon;
     }
 
     public void submit(List<T> list) {
@@ -63,7 +77,25 @@ public class ChipAdapter<T> extends RecyclerView.Adapter<ChipAdapter.Holder> {
         h.chip.setText(label.text(item));
         boolean on = pos == selected;
         h.chip.setBackgroundResource(on ? R.color.primary : R.color.surface);
-        h.chip.setTextColor(ContextCompat.getColor(h.chip.getContext(), on ? R.color.on_surface : R.color.muted));
+        int warnaTeks = ContextCompat.getColor(h.chip.getContext(), on ? R.color.on_surface : R.color.muted);
+        h.chip.setTextColor(warnaTeks);
+        // Ikon vektor sebagai compound drawable bila tersedia; selain itu teks label apa adanya.
+        int ikonRes = ikon == null ? 0 : ikon.res(item);
+        if (ikonRes != 0) {
+            Drawable dr = ContextCompat.getDrawable(h.chip.getContext(), ikonRes);
+            if (dr != null) {
+                float d = h.chip.getResources().getDisplayMetrics().density;
+                int s = (int) (18 * d);
+                dr.setBounds(0, 0, s, s);
+                h.chip.setCompoundDrawablesRelative(dr, null, null, null);
+                h.chip.setCompoundDrawablePadding((int) (6 * d));
+                h.chip.setCompoundDrawableTintList(ColorStateList.valueOf(warnaTeks));
+            } else {
+                h.chip.setCompoundDrawablesRelative(null, null, null, null);
+            }
+        } else {
+            h.chip.setCompoundDrawablesRelative(null, null, null, null);
+        }
         h.chip.setOnClickListener(v -> {
             selected = h.getBindingAdapterPosition();
             notifyDataSetChanged();

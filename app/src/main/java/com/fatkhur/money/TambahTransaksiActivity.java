@@ -55,12 +55,16 @@ public class TambahTransaksiActivity extends AppCompatActivity {
 
         RecyclerView rvK = findViewById(R.id.rv_kategori);
         rvK.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
-        kategoriAdapter = new ChipAdapter<>(k -> k.ikon + " " + k.nama, k -> { });
+        kategoriAdapter = new ChipAdapter<>(
+            k -> IkonKategori.drawableUntuk(k.ikon) != 0 ? k.nama : k.ikon + " " + k.nama,
+            k -> { },
+            k -> IkonKategori.drawableUntuk(k.ikon));
         rvK.setAdapter(kategoriAdapter);
 
         RecyclerView rvD = findViewById(R.id.rv_dompet);
         rvD.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
-        dompetAdapter = new ChipAdapter<>(d -> "👛 " + d.nama, d -> { });
+        dompetAdapter = new ChipAdapter<>(d -> d.nama, d -> { },
+            d -> IkonKategori.drawableDompet(d.nama));
         rvD.setAdapter(dompetAdapter);
 
         findViewById(R.id.btn_batal).setOnClickListener(v -> finish());

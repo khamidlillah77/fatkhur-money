@@ -50,7 +50,7 @@ public final class CrashGuard implements Thread.UncaughtExceptionHandler {
             final String isi = new String(b, "UTF-8");
 
             new androidx.appcompat.app.AlertDialog.Builder(activity)
-                .setTitle("😕 Aplikasi sempat error")
+                .setTitle("Aplikasi sempat error")
                 .setMessage("Laporan error tersimpan. Salin dan kirim ke pengembang agar bisa diperbaiki.")
                 .setPositiveButton("Salin laporan", (d, w) -> {
                     ClipboardManager cm = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);

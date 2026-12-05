@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="10dp"
@@ -13,11 +14,27 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/tv_tg_ikon"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textSize="22sp" />
+        <FrameLayout
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="@drawable/bg_ikon_kategori">
+
+            <TextView
+                android:id="@+id/tv_tg_ikon"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:textSize="20sp" />
+
+            <ImageView
+                android:id="@+id/iv_tg_ikon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:contentDescription="Ikon target"
+                android:visibility="gone"
+                app:tint="@color/on_surface" />
+        </FrameLayout>
 
         <LinearLayout
             android:layout_width="0dp"
@@ -26,15 +43,33 @@
             android:layout_weight="1"
             android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/tv_tg_nama"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="@color/on_surface"
-                android:textSize="15sp"
-                android:textStyle="bold" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tv_tg_nama"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/on_surface"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/iv_tg_lunas"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_marginStart="6dp"
+                    android:contentDescription="Target tercapai"
+                    android:src="@drawable/ic_centang"
+                    android:visibility="gone"
+                    app:tint="@color/income" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/tv_tg_nilai"
@@ -75,8 +110,11 @@
             android:layout_height="40dp"
             android:layout_weight="1"
             android:background="@drawable/bg_kartu"
+            android:drawablePadding="6dp"
+            android:drawableStart="@drawable/ic_kat_uang"
+            android:drawableTint="@color/income"
             android:gravity="center"
-            android:text="💰 Setor"
+            android:text="Setor"
             android:textColor="@color/income"
             android:textSize="13sp" />
 
@@ -87,8 +125,11 @@
             android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:background="@drawable/bg_kartu"
+            android:drawablePadding="6dp"
+            android:drawableStart="@drawable/ic_hapus"
+            android:drawableTint="@color/expense"
             android:gravity="center"
-            android:text="🗑 Hapus"
+            android:text="Hapus"
             android:textColor="@color/expense"
             android:textSize="13sp" />
     </LinearLayout>

@@ -7,16 +7,34 @@
     android:orientation="vertical"
     android:padding="12dp">
 
-    <TextView
-        android:id="@+id/w_rutin_nama"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:text="Tagihan Rutin"
-        android:textColor="@color/widget_text"
-        android:textSize="14sp"
-        android:textStyle="bold" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/w_rutin_nama"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Tagihan Rutin"
+            android:textColor="@color/widget_text"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <ImageView
+            android:id="@+id/w_rutin_lunas"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_marginStart="6dp"
+            android:contentDescription="Lunas"
+            android:src="@drawable/ic_centang"
+            android:tint="@color/widget_income"
+            android:visibility="gone" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/w_rutin_sub"
@@ -25,7 +43,7 @@
         android:layout_marginTop="2dp"
         android:ellipsize="end"
         android:maxLines="1"
-        android:text="Ketuk &#9881; untuk atur"
+        android:text="Ketuk Atur untuk mengatur"
         android:textColor="@color/widget_muted"
         android:textSize="10sp" />
 
@@ -81,10 +99,18 @@
             android:orientation="horizontal"
             android:padding="8dp">
 
+            <ImageView
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:contentDescription="Atur widget"
+                android:src="@drawable/ic_atur"
+                android:tint="@color/widget_text" />
+
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="&#9881; Atur"
+                android:layout_marginStart="5dp"
+                android:text="Atur"
                 android:textColor="@color/widget_text"
                 android:textSize="12sp"
                 android:textStyle="bold" />

@@ -17,13 +17,12 @@
         android:orientation="vertical"
         android:padding="12dp">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="↓"
-            android:textColor="@color/widget_expense"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:contentDescription="Pengeluaran"
+            android:src="@drawable/ic_aksi_keluar"
+            android:tint="@color/widget_expense" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -44,13 +43,12 @@
         android:orientation="vertical"
         android:padding="12dp">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="↑"
-            android:textColor="@color/widget_income"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:contentDescription="Pemasukan"
+            android:src="@drawable/ic_aksi_masuk"
+            android:tint="@color/widget_income" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -72,13 +70,12 @@
         android:orientation="vertical"
         android:padding="12dp">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="↔"
-            android:textColor="@color/widget_text"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:contentDescription="Buka aplikasi"
+            android:src="@drawable/ic_nav_beranda"
+            android:tint="@color/widget_text" />
 
         <TextView
             android:layout_width="wrap_content"

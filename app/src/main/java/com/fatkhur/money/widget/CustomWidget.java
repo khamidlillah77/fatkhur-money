@@ -44,7 +44,7 @@ public class CustomWidget extends AppWidgetProvider {
                 Kategori k = db.kategoriById(b.kategoriId);
                 long pakai = db.pengeluaranPerKategoriBulanIni().getOrDefault(b.kategoriId, 0L);
                 int persen = (int) Math.min(100, pakai * 100 / Math.max(1, b.batas));
-                rv.setTextViewText(R.id.w_cus_label, "BUDGET · " + k.ikon + " " + k.nama);
+                rv.setTextViewText(R.id.w_cus_label, "BUDGET · " + k.nama);
                 rv.setTextViewText(R.id.w_cus_nama, Util.rupiah(pakai) + " / " + Util.rupiah(b.batas));
                 rv.setTextViewText(R.id.w_cus_nilai, "Sisa " + Util.rupiah(Math.max(0, b.batas - pakai)));
                 rv.setTextViewText(R.id.w_cus_sub, persen + "% terpakai bulan ini");
@@ -58,7 +58,8 @@ public class CustomWidget extends AppWidgetProvider {
             } else {
                 int persen = t.persen();
                 rv.setTextViewText(R.id.w_cus_label, "TARGET TABUNGAN");
-                rv.setTextViewText(R.id.w_cus_nama, t.ikon + " " + t.nama + (t.selesai ? " ✅" : ""));
+                rv.setTextViewText(R.id.w_cus_nama, t.nama);
+                rv.setViewVisibility(R.id.w_cus_lunas, t.selesai ? android.view.View.VISIBLE : android.view.View.GONE);
                 rv.setTextViewText(R.id.w_cus_nilai, Util.rupiah(t.terkumpul) + " / " + Util.rupiah(t.nominalTarget));
                 rv.setTextViewText(R.id.w_cus_sub, persen + "% tercapai");
                 rv.setProgressBar(R.id.w_cus_bar, 100, persen, false);
@@ -76,7 +77,8 @@ public class CustomWidget extends AppWidgetProvider {
 
     private static void kosong(RemoteViews rv, String label, String sub) {
         rv.setTextViewText(R.id.w_cus_label, label);
-        rv.setTextViewText(R.id.w_cus_nama, "Ketuk ⚙ untuk atur");
+        rv.setTextViewText(R.id.w_cus_nama, "Ketuk Atur untuk mengatur");
+        rv.setViewVisibility(R.id.w_cus_lunas, android.view.View.GONE);
         rv.setTextViewText(R.id.w_cus_nilai, "—");
         rv.setTextViewText(R.id.w_cus_sub, sub);
         rv.setProgressBar(R.id.w_cus_bar, 100, 0, false);

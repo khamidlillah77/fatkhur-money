@@ -2,10 +2,12 @@ package com.fatkhur.money.widget;
 
 import android.content.Context;
 import android.content.Intent;
+import android.view.View;
 import android.widget.RemoteViews;
 import android.widget.RemoteViewsService;
 
 import com.fatkhur.money.DbHelper;
+import com.fatkhur.money.IkonKategori;
 import com.fatkhur.money.Kategori;
 import com.fatkhur.money.R;
 import com.fatkhur.money.Transaksi;
@@ -43,7 +45,17 @@ public class PengeluaranWidgetService extends RemoteViewsService {
             Transaksi t = data.get(position);
             Kategori k = DbHelper.get(ctx).kategoriById(t.kategoriId);
             RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.item_widget_pengeluaran);
-            rv.setTextViewText(R.id.w_item_ikon, k.ikon);
+            // Ikon kategori dari DB (emoji) dipetakan ke vektor saat render, pola IkonKategori.
+            int ikonRes = IkonKategori.drawableUntuk(k.ikon);
+            if (ikonRes != 0) {
+                rv.setImageViewResource(R.id.w_item_gambar, ikonRes);
+                rv.setViewVisibility(R.id.w_item_gambar, View.VISIBLE);
+                rv.setViewVisibility(R.id.w_item_ikon, View.GONE);
+            } else {
+                rv.setTextViewText(R.id.w_item_ikon, k.ikon);
+                rv.setViewVisibility(R.id.w_item_ikon, View.VISIBLE);
+                rv.setViewVisibility(R.id.w_item_gambar, View.GONE);
+            }
             rv.setTextViewText(R.id.w_item_judul,
                 t.keterangan == null || t.keterangan.isEmpty() ? k.nama : t.keterangan);
             rv.setTextViewText(R.id.w_item_sub, k.nama + " · " + Util.tanggal(t.waktu));
