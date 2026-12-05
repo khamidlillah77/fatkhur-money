@@ -7,14 +7,16 @@ public class Target {
     public final long nominalTarget;
     public final long terkumpul;
     public final boolean selesai;
+    public final long dompetId; // dompet tabungan khusus target ini
 
-    public Target(long id, String nama, String ikon, long nominalTarget, long terkumpul, int selesai) {
+    public Target(long id, String nama, String ikon, long nominalTarget, long terkumpul, int selesai, long dompetId) {
         this.id = id;
         this.nama = nama;
         this.ikon = ikon;
         this.nominalTarget = nominalTarget;
         this.terkumpul = terkumpul;
         this.selesai = selesai != 0;
+        this.dompetId = dompetId;
     }
 
     public int persen() {
