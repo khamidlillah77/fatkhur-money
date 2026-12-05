@@ -16,6 +16,8 @@
         <item name="android:colorBackground">@color/background</item>
         <item name="colorSurface">@color/surface</item>
         <item name="colorOnSurface">@color/on_surface</item>
+        <item name="android:windowMinWidthMajor">92%</item>
+        <item name="android:windowMinWidthMinor">92%</item>
     </style>
 
     <style name="BottomSheetTheme" parent="ThemeOverlay.Material3.BottomSheetDialog">
