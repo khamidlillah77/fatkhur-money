@@ -2,6 +2,7 @@ package com.fatkhur.money.bisnis;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -18,6 +19,7 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
@@ -120,13 +122,13 @@ public class BisnisActivity extends AppCompatActivity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(12), dp(12), dp(12), dp(4));
-        TextView back = new TextView(this);
-        back.setText("←");
-        back.setTextSize(24);
-        back.setTextColor(getColor(R.color.on_surface));
-        back.setPadding(dp(6), 0, dp(12), 0);
+        ImageView back = new ImageView(this);
+        back.setImageResource(R.drawable.ic_kembali);
+        back.setImageTintList(ColorStateList.valueOf(getColor(R.color.on_surface)));
+        back.setContentDescription("Kembali");
+        back.setPadding(dp(8), dp(8), dp(8), dp(8));
         back.setOnClickListener(v -> finish());
-        bar.addView(back);
+        bar.addView(back, new LinearLayout.LayoutParams(dp(40), dp(40)));
 
         TextView judul = new TextView(this);
         judul.setText(judulMode());
@@ -236,7 +238,7 @@ public class BisnisActivity extends AppCompatActivity {
         }
         for (ModelBisnis.Produk p : produk) {
             LinearLayout c = card();
-            c.addView(title(p.nama, 16));
+            c.addView(judulIkon(R.drawable.ic_biz_produk, R.color.accent, p.nama, 16));
             List<ModelBisnis.Varian> varian = repo.varianByProduk(p.id);
             c.addView(body((p.kategori.isEmpty() ? "Tanpa kategori" : p.kategori)
                 + " · satuan dasar " + p.satuanDasar
@@ -271,7 +273,7 @@ public class BisnisActivity extends AppCompatActivity {
         EditText barcode = input("Barcode varian awal (opsional)", InputType.TYPE_CLASS_TEXT);
         LinearLayout bcRow = row();
         bcRow.addView(barcode, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        bcRow.addView(small("Scan", v -> scanBarcode(barcode, false)));
+        bcRow.addView(smallIkon("Scan", R.drawable.ic_biz_barcode, v -> scanBarcode(barcode, false)));
         EditText harga = input("Harga jual awal", InputType.TYPE_CLASS_NUMBER);
         CheckBox punyaVarian = check("Produk punya beberapa varian");
         CheckBox expiry = check("Lacak tanggal kedaluwarsa");
@@ -323,7 +325,7 @@ public class BisnisActivity extends AppCompatActivity {
         barcode.setText(v.barcode);
         LinearLayout bcRow = row();
         bcRow.addView(barcode, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        bcRow.addView(small("Scan", x -> scanBarcode(barcode, false)));
+        bcRow.addView(smallIkon("Scan", R.drawable.ic_biz_barcode, x -> scanBarcode(barcode, false)));
         box.addView(label("Varian: " + (v.nama.isEmpty() ? "Default" : v.nama)));
         box.addView(bcRow);
         new AlertDialog.Builder(this)
@@ -348,7 +350,7 @@ public class BisnisActivity extends AppCompatActivity {
         EditText min = input("Stok minimum", InputType.TYPE_CLASS_NUMBER);
         LinearLayout bcRow = row();
         bcRow.addView(barcode, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        bcRow.addView(small("Scan", v -> scanBarcode(barcode, false)));
+        bcRow.addView(smallIkon("Scan", R.drawable.ic_biz_barcode, v -> scanBarcode(barcode, false)));
         box.addView(nama); box.addView(sku); box.addView(bcRow); box.addView(min);
         new AlertDialog.Builder(this)
             .setTitle("Tambah Varian")
@@ -443,7 +445,7 @@ public class BisnisActivity extends AppCompatActivity {
         suppliers = repo.semuaSupplier();
 
         LinearLayout c = card();
-        c.addView(title("Pembelian / Restock", 18));
+        c.addView(judulIkon(R.drawable.ic_biz_restock, R.color.primary_light, "Pembelian / Restock", 18));
         spSupplier = spinner();
         c.addView(label("Supplier")); c.addView(spSupplier);
         c.addView(small("+ Supplier baru", v -> dialogSupplier(true)));
@@ -454,6 +456,7 @@ public class BisnisActivity extends AppCompatActivity {
         tambah.setOnClickListener(v -> pilihVarian(true));
         c.addView(tambah);
         Button scan = button("Scan Barcode");
+        ikonTombol(scan, R.drawable.ic_biz_barcode);
         scan.setOnClickListener(v -> scanBarcode(null, true));
         c.addView(scan);
         Button produkBaru = button("+ Tambah Produk Baru");
@@ -500,7 +503,7 @@ public class BisnisActivity extends AppCompatActivity {
 
     private void isiWallet(Spinner sp) {
         List<String> labels = new ArrayList<>();
-        for (Dompet d : wallets) labels.add("👛 " + d.nama + " · " + Util.rupiah(repo.helper().saldoDompet(d)));
+        for (Dompet d : wallets) labels.add(d.nama + " · " + Util.rupiah(repo.helper().saldoDompet(d)));
         sp.setAdapter(adapter(labels));
     }
 
@@ -625,7 +628,7 @@ public class BisnisActivity extends AppCompatActivity {
         pelanggan = repo.semuaPelanggan();
 
         LinearLayout c = card();
-        c.addView(title("Penjualan", 18));
+        c.addView(judulIkon(R.drawable.ic_biz_jual, R.color.accent, "Penjualan", 18));
         spPelanggan = spinner();
         c.addView(label("Pelanggan")); c.addView(spPelanggan);
         c.addView(small("+ Pelanggan baru", v -> dialogPelanggan(true)));
@@ -635,6 +638,7 @@ public class BisnisActivity extends AppCompatActivity {
         tambah.setOnClickListener(v -> pilihVarian(false));
         c.addView(tambah);
         Button scan = button("Scan Barcode");
+        ikonTombol(scan, R.drawable.ic_biz_barcode);
         scan.setOnClickListener(v -> scanBarcode(null, false));
         c.addView(scan);
         Button produkBaru = button("+ Tambah Produk Baru");
@@ -848,10 +852,10 @@ public class BisnisActivity extends AppCompatActivity {
     private void renderBiaya() {
         wallets = repo.helper().semuaDompetUsaha();
         LinearLayout c = card();
-        c.addView(title("Biaya Operasional", 18));
+        c.addView(judulIkon(R.drawable.ic_biz_biaya, R.color.expense, "Biaya Operasional", 18));
         Spinner sp = spinner();
         List<String> labels = new ArrayList<>();
-        for (Dompet d : wallets) labels.add("👛 " + d.nama + " · " + Util.rupiah(repo.helper().saldoDompet(d)));
+        for (Dompet d : wallets) labels.add(d.nama + " · " + Util.rupiah(repo.helper().saldoDompet(d)));
         sp.setAdapter(adapter(labels));
         c.addView(label("Dompet usaha")); c.addView(sp);
         EditText kategori = input("Kategori, contoh: Sewa / Listrik / Gaji", InputType.TYPE_CLASS_TEXT);
@@ -882,9 +886,9 @@ public class BisnisActivity extends AppCompatActivity {
             LinearLayout c = card();
             c.setClickable(true);
             c.setOnClickListener(v -> dialogBatch(s));
-            c.addView(title(s.produkNama + (s.varianNama.isEmpty() ? "" : " · " + s.varianNama), 16));
-            c.addView(body("Stok " + s.qty + " " + s.satuan + " · nilai " + Util.rupiah(s.nilai)
-                + (s.rendah() ? " · ⚠ stok minimum " + s.stokMinimum : "")));
+            c.addView(judulIkon(R.drawable.ic_biz_stok, R.color.primary_light, s.produkNama + (s.varianNama.isEmpty() ? "" : " · " + s.varianNama), 16));
+            c.addView(body("Stok " + s.qty + " " + s.satuan + " · nilai " + Util.rupiah(s.nilai)));
+            if (s.rendah()) c.addView(barisPeringatan("Stok menipis · minimum " + s.stokMinimum));
             content.addView(c);
         }
     }
@@ -911,7 +915,7 @@ public class BisnisActivity extends AppCompatActivity {
     // ===== Bon =====
 
     private void renderBon() {
-        content.addView(title("Piutang Pelanggan", 18));
+        content.addView(seksi(R.drawable.ic_biz_bon, R.color.accent, "Piutang Pelanggan"));
         List<ModelBisnis.Bon> piutang = repo.piutang();
         if (piutang.isEmpty()) content.addView(body("Tidak ada piutang."));
         for (ModelBisnis.Bon b : piutang) {
@@ -922,7 +926,7 @@ public class BisnisActivity extends AppCompatActivity {
             content.addView(c);
         }
 
-        content.addView(title("Utang Supplier", 18));
+        content.addView(seksi(R.drawable.ic_biz_bon, R.color.expense, "Utang Supplier"));
         List<ModelBisnis.Bon> utang = repo.utang();
         if (utang.isEmpty()) content.addView(body("Tidak ada utang."));
         for (ModelBisnis.Bon b : utang) {
@@ -939,7 +943,7 @@ public class BisnisActivity extends AppCompatActivity {
         LinearLayout box = form();
         Spinner sp = spinner();
         List<String> labels = new ArrayList<>();
-        for (Dompet d : wallets) labels.add("👛 " + d.nama + " · " + Util.rupiah(repo.helper().saldoDompet(d)));
+        for (Dompet d : wallets) labels.add(d.nama + " · " + Util.rupiah(repo.helper().saldoDompet(d)));
         sp.setAdapter(adapter(labels));
         EditText nominal = input("Nominal bayar", InputType.TYPE_CLASS_NUMBER);
         nominal.setText(String.valueOf(bon.sisa()));
@@ -966,20 +970,20 @@ public class BisnisActivity extends AppCompatActivity {
     // ===== Kontak =====
 
     private void renderKontak() {
-        content.addView(title("Pelanggan", 18));
+        content.addView(seksi(R.drawable.ic_biz_kontak, R.color.accent, "Pelanggan"));
         content.addView(small("+ Pelanggan", v -> dialogPelanggan(false)));
         for (ModelBisnis.Pelanggan p : repo.semuaPelanggan()) {
             LinearLayout c = card();
             c.addView(title(p.nama, 15));
-            if (!p.telepon.isEmpty()) c.addView(body("📞 " + p.telepon));
+            if (!p.telepon.isEmpty()) c.addView(barisIkon(R.drawable.ic_biz_telepon, p.telepon));
             content.addView(c);
         }
-        content.addView(title("Supplier", 18));
+        content.addView(seksi(R.drawable.ic_biz_kontak, R.color.primary_light, "Supplier"));
         content.addView(small("+ Supplier", v -> dialogSupplier(false)));
         for (ModelBisnis.Supplier s : repo.semuaSupplier()) {
             LinearLayout c = card();
             c.addView(title(s.nama, 15));
-            if (!s.telepon.isEmpty()) c.addView(body("📞 " + s.telepon));
+            if (!s.telepon.isEmpty()) c.addView(barisIkon(R.drawable.ic_biz_telepon, s.telepon));
             content.addView(c);
         }
     }
@@ -1056,14 +1060,14 @@ public class BisnisActivity extends AppCompatActivity {
             return;
         }
         LinearLayout c = card();
-        c.addView(title("Modal & Prive", 18));
+        c.addView(judulIkon(R.drawable.ic_biz_modal, R.color.accent, "Modal & Prive", 18));
         Spinner spP = spinner();
         List<String> lp = new ArrayList<>();
-        for (Dompet d : pribadi) lp.add("👛 " + d.nama + " · " + Util.rupiah(repo.helper().saldoDompet(d)));
+        for (Dompet d : pribadi) lp.add(d.nama + " · " + Util.rupiah(repo.helper().saldoDompet(d)));
         spP.setAdapter(adapter(lp));
         Spinner spU = spinner();
         List<String> lu = new ArrayList<>();
-        for (Dompet d : usaha) lu.add("👛 " + d.nama + " · " + Util.rupiah(repo.helper().saldoDompet(d)));
+        for (Dompet d : usaha) lu.add(d.nama + " · " + Util.rupiah(repo.helper().saldoDompet(d)));
         spU.setAdapter(adapter(lu));
         EditText nominal = input("Nominal", InputType.TYPE_CLASS_NUMBER);
         EditText ket = input("Keterangan (opsional)", InputType.TYPE_CLASS_TEXT);
@@ -1071,7 +1075,7 @@ public class BisnisActivity extends AppCompatActivity {
         c.addView(label("Dompet usaha")); c.addView(spU);
         c.addView(nominal); c.addView(ket);
 
-        Button modal = button("Setor Modal (pribadi → usaha)");
+        Button modal = button("Setor Modal (pribadi ke usaha)");
         modal.setOnClickListener(v -> {
             try {
                 int pi = spP.getSelectedItemPosition(), ui = spU.getSelectedItemPosition();
@@ -1081,7 +1085,7 @@ public class BisnisActivity extends AppCompatActivity {
                 render();
             } catch (Exception e) { toast(pesan(e)); }
         });
-        Button prive = button("Tarik Prive (usaha → pribadi)");
+        Button prive = button("Tarik Prive (usaha ke pribadi)");
         prive.setOnClickListener(v -> {
             try {
                 int pi = spP.getSelectedItemPosition(), ui = spU.getSelectedItemPosition();
@@ -1099,7 +1103,7 @@ public class BisnisActivity extends AppCompatActivity {
 
     private void renderBackup() {
         LinearLayout c = card();
-        c.addView(title("Backup & Export", 18));
+        c.addView(judulIkon(R.drawable.ic_unduh, R.color.primary_light, "Backup & Export", 18));
         c.addView(body("Backup lengkap menyimpan seluruh database (pribadi + bisnis) ke satu file .db. Export bisnis hanya berisi ringkasan, stok, penjualan, dan pembelian untuk arsip."));
         Button full = button("Backup Lengkap (.db)");
         full.setOnClickListener(v -> ExportHelper.backupLengkap(this));
@@ -1138,7 +1142,7 @@ public class BisnisActivity extends AppCompatActivity {
     private void renderLaporan() {
         ModelBisnis.Ringkasan r = repo.ringkasan();
         LinearLayout c = card();
-        c.addView(title("Ringkasan " + repo.namaUsaha(), 18));
+        c.addView(judulIkon(R.drawable.ic_biz_laba, R.color.income, "Ringkasan " + repo.namaUsaha(), 18));
         c.addView(body("Kas usaha: " + Util.rupiah(r.kas)
             + "\nNilai stok: " + Util.rupiah(r.nilaiStok)
             + "\nPiutang: " + Util.rupiah(r.piutang)
@@ -1153,7 +1157,7 @@ public class BisnisActivity extends AppCompatActivity {
             + "\nAset bersih usaha: " + Util.rupiah(r.asetBersih)));
         content.addView(c);
 
-        content.addView(title("Penjualan per Produk (bulan ini)", 18));
+        content.addView(seksi(R.drawable.ic_biz_produk, R.color.accent, "Penjualan per Produk (bulan ini)"));
         List<ModelBisnis.PenjualanVarian> perVarian = repo.penjualanPerVarianBulanIni();
         if (perVarian.isEmpty()) content.addView(body("Belum ada penjualan bulan ini."));
         for (ModelBisnis.PenjualanVarian pv : perVarian) {
@@ -1164,7 +1168,7 @@ public class BisnisActivity extends AppCompatActivity {
             content.addView(cc);
         }
 
-        content.addView(title("Penjualan Terbaru", 18));
+        content.addView(seksi(R.drawable.ic_biz_struk, R.color.primary_light, "Penjualan Terbaru"));
         List<ModelBisnis.Penjualan> jual = repo.penjualanTerbaru(10);
         if (jual.isEmpty()) content.addView(body("Belum ada penjualan."));
         for (ModelBisnis.Penjualan p : jual) {
@@ -1174,16 +1178,16 @@ public class BisnisActivity extends AppCompatActivity {
                 + " · sisa " + Util.rupiah(p.sisa())
                 + (p.voided ? " · DIBATALKAN" : "") + (p.retur ? " · DIRETUR" : "")));
             LinearLayout aksi = row();
-            if (!p.voided) aksi.addView(small("Struk", v -> tampilkanStruk(p.id)));
+            if (!p.voided) aksi.addView(smallIkon("Struk", R.drawable.ic_biz_struk, v -> tampilkanStruk(p.id)));
             if (!p.voided && !p.retur) {
-                aksi.addView(small("Retur", v -> konfirmasiReturJual(p)));
+                aksi.addView(smallIkon("Retur", R.drawable.ic_biz_retur, v -> konfirmasiReturJual(p)));
                 aksi.addView(small("Batalkan", v -> konfirmasiVoid(true, p.id, "Penjualan " + p.nomor)));
             }
             cc.addView(aksi);
             content.addView(cc);
         }
 
-        content.addView(title("Pembelian Terbaru", 18));
+        content.addView(seksi(R.drawable.ic_biz_restock, R.color.warning, "Pembelian Terbaru"));
         List<ModelBisnis.Pembelian> beli = repo.pembelianTerbaru(10);
         if (beli.isEmpty()) content.addView(body("Belum ada pembelian."));
         for (ModelBisnis.Pembelian p : beli) {
@@ -1194,7 +1198,7 @@ public class BisnisActivity extends AppCompatActivity {
                 + (p.voided ? " · DIBATALKAN" : "") + (p.retur ? " · DIRETUR" : "")));
             if (!p.voided && !p.retur) {
                 LinearLayout aksi = row();
-                aksi.addView(small("Retur", v -> konfirmasiReturBeli(p)));
+                aksi.addView(smallIkon("Retur", R.drawable.ic_biz_retur, v -> konfirmasiReturBeli(p)));
                 aksi.addView(small("Batalkan", v -> konfirmasiVoid(false, p.id, "Pembelian " + p.nomor)));
                 cc.addView(aksi);
             }
@@ -1304,7 +1308,7 @@ public class BisnisActivity extends AppCompatActivity {
             LinearLayout c = card();
             c.setClickable(true);
             c.setOnClickListener(v -> dialogOpname(s));
-            c.addView(title(s.produkNama + (s.varianNama.isEmpty() ? "" : " · " + s.varianNama), 15));
+            c.addView(judulIkon(R.drawable.ic_biz_opname, R.color.accent, s.produkNama + (s.varianNama.isEmpty() ? "" : " · " + s.varianNama), 15));
             c.addView(body("Sistem: " + s.qty + " " + s.satuan + " · ketuk untuk opname"));
             content.addView(c);
         }
@@ -1349,6 +1353,90 @@ public class BisnisActivity extends AppCompatActivity {
             })
             .setNegativeButton("Tidak", null)
             .show();
+    }
+
+    // ===== Helper ikon (redesign tahap 2) =====
+
+    /** Tile ikon vektor dengan wadah membulat bg_ikon_kategori, gaya tahap 1/2. */
+    private LinearLayout ikonTile(int drawable, int warna, int ukuran, int ikon) {
+        LinearLayout tile = new LinearLayout(this);
+        tile.setGravity(android.view.Gravity.CENTER);
+        tile.setBackgroundResource(R.drawable.bg_ikon_kategori);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(ukuran), dp(ukuran));
+        lp.setMargins(0, 0, dp(10), 0);
+        tile.setLayoutParams(lp);
+        ImageView iv = new ImageView(this);
+        iv.setImageResource(drawable);
+        iv.setImageTintList(ColorStateList.valueOf(getColor(warna)));
+        tile.addView(iv, new LinearLayout.LayoutParams(dp(ikon), dp(ikon)));
+        return tile;
+    }
+
+    /** Baris judul kartu dengan tile ikon di kiri. */
+    private LinearLayout judulIkon(int drawable, int warna, String teks, int sp) {
+        LinearLayout r = row();
+        r.addView(ikonTile(drawable, warna, 40, 22));
+        r.addView(title(teks, sp));
+        r.setPadding(0, 0, 0, dp(4));
+        return r;
+    }
+
+    /** Judul seksi dengan tile ikon kecil. */
+    private View seksi(int drawable, int warna, String teks) {
+        LinearLayout r = row();
+        r.addView(ikonTile(drawable, warna, 32, 18));
+        r.addView(title(teks, 18));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, dp(10), 0, dp(2));
+        r.setLayoutParams(lp);
+        return r;
+    }
+
+    /** Baris ikon kecil + teks (mis. nomor telepon kontak). */
+    private LinearLayout barisIkon(int drawable, String teks) {
+        LinearLayout r = row();
+        ImageView iv = new ImageView(this);
+        iv.setImageResource(drawable);
+        iv.setImageTintList(ColorStateList.valueOf(getColor(R.color.muted)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(14), dp(14));
+        lp.setMargins(0, 0, dp(6), 0);
+        r.addView(iv, lp);
+        r.addView(body(teks));
+        return r;
+    }
+
+    /** Baris peringatan amber: ikon segitiga + teks warna warning. */
+    private LinearLayout barisPeringatan(String teks) {
+        LinearLayout r = row();
+        ImageView iv = new ImageView(this);
+        iv.setImageResource(R.drawable.ic_biz_peringatan);
+        iv.setImageTintList(ColorStateList.valueOf(getColor(R.color.warning)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(16), dp(16));
+        lp.setMargins(0, 0, dp(6), 0);
+        r.addView(iv, lp);
+        TextView t = new TextView(this);
+        t.setText(teks);
+        t.setTextSize(12);
+        t.setTextColor(getColor(R.color.warning));
+        r.addView(t);
+        return r;
+    }
+
+    /** Beri ikon vektor di kiri teks tombol besar (tint putih). */
+    private void ikonTombol(Button b, int drawable) {
+        b.setCompoundDrawablesWithIntrinsicBounds(drawable, 0, 0, 0);
+        b.setCompoundDrawableTintList(ColorStateList.valueOf(Color.WHITE));
+        b.setCompoundDrawablePadding(dp(8));
+    }
+
+    /** Tombol kecil dengan ikon vektor di kiri teks (tint primary). */
+    private Button smallIkon(String text, int drawable, View.OnClickListener l) {
+        Button b = small(text, l);
+        b.setCompoundDrawablesWithIntrinsicBounds(drawable, 0, 0, 0);
+        b.setCompoundDrawableTintList(ColorStateList.valueOf(getColor(R.color.primary)));
+        b.setCompoundDrawablePadding(dp(5));
+        return b;
     }
 
     // ===== Helper UI =====

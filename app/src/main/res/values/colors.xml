@@ -32,6 +32,8 @@
     <color name="glass_stroke">#1AFFFFFF</color>
     <color name="nav_bg">#F210131F</color>
     <color name="warning_soft">#17FFC24B</color>
+    <!-- Redesign 2027 (tahap 2): tepi banner peringatan Bisnis -->
+    <color name="warning_stroke">#33FFC24B</color>
     <!-- Menyatu dengan latar gambar logo baru (#070A15 hasil sampel piksel sudut logo) -->
     <color name="ic_launcher_bg">#070A15</color>
 </resources>

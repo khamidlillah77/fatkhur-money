@@ -38,6 +38,10 @@ public final class IkonKategori {
         pasang(R.drawable.ic_kat_bonus, "🎁", "🏆", "⭐", "🎉");
         pasang(R.drawable.ic_kat_usaha, "🏪", "🏬", "🛠", "🧰");
         pasang(R.drawable.ic_kat_uang, "💰", "💵", "💳", "🏦", "🪙", "💸", "📈", "🐷");
+        // Kategori bisnis (seed BisnisRepository, tersimpan di DB sebagai emoji)
+        pasang(R.drawable.ic_aksi_masuk, "📥");
+        pasang(R.drawable.ic_aksi_keluar, "📤");
+        pasang(R.drawable.ic_kat_uang, "🚪");
         pasang(R.drawable.ic_target, "🎯", "🏝", "🚀", "🌱");
         pasang(R.drawable.ic_kat_umum, "❓", "🔖", "🙏", "🐾", "❤");
     }
