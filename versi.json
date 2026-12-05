@@ -1,7 +1,7 @@
 {
-    "versiTerbaru":  "2.2.14",
-    "versionCode":  23,
-    "urlApk":  "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.14/HartaManager-v2.2.14.apk",
-    "urlRelease":  "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.14",
-    "catatan":  "Bisnis fase 2: nomor seri, scan barcode, retur penjualan/pembelian, stock opname, peringatan stok/expiry, struk, dan Tanya AI Bisnis."
+    "versiTerbaru":  "2.2.15",
+    "versionCode":  24,
+    "urlApk":  "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.15/HartaManager-v2.2.15.apk",
+    "urlRelease":  "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.15",
+    "catatan":  "Hotfix migrasi database v6/v7 ke v8 agar update tidak force close. Modul Bisnis juga menampilkan pesan error, bukan crash, bila data gagal dimuat."
 }
