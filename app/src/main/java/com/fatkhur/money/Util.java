@@ -12,7 +12,7 @@ public class Util {
         new SimpleDateFormat("d MMM yyyy · HH:mm", new Locale("id", "ID"));
 
     public static String rupiah(long nominal) {
-        return "Rp " + NF.format(Math.abs(nominal));
+        return (nominal < 0 ? "−" : "") + "Rp " + NF.format(Math.abs(nominal));
     }
 
     public static String tanggal(long waktu) {
