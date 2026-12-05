@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <TextView
+        android:id="@+id/tv_r_judul"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Tagihan Rutin Baru"
+        android:textColor="@color/on_surface"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <EditText
+        android:id="@+id/et_r_nama"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_kartu"
+        android:hint="Nama, contoh: Hutang 15jt"
+        android:inputType="textCapSentences"
+        android:padding="14dp"
+        android:textColor="@color/on_surface"
+        android:textColorHint="@color/muted" />
+
+    <EditText
+        android:id="@+id/et_r_target"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_kartu"
+        android:hint="Target total, contoh 15000000"
+        android:inputType="number"
+        android:padding="14dp"
+        android:textColor="@color/on_surface"
+        android:textColorHint="@color/muted" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:text="Bayar tiap"
+        android:textColor="@color/muted"
+        android:textSize="12sp" />
+
+    <Spinner
+        android:id="@+id/sp_r_periode"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" />
+
+    <EditText
+        android:id="@+id/et_r_per"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_kartu"
+        android:hint="Nominal per periode, contoh 500000"
+        android:inputType="number"
+        android:padding="14dp"
+        android:textColor="@color/on_surface"
+        android:textColorHint="@color/muted" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="Dompet pembayaran"
+        android:textColor="@color/muted"
+        android:textSize="12sp" />
+
+    <Spinner
+        android:id="@+id/sp_r_dompet"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" />
+</LinearLayout>
