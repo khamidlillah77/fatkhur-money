@@ -38,6 +38,20 @@
         android:textColor="@color/on_surface"
         android:textColorHint="@color/muted" />
 
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="Dompet default"
+        android:textColor="@color/muted"
+        android:textSize="12sp" />
+
+    <Spinner
+        android:id="@+id/sp_h_dompet"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" />
+
     <EditText
         android:id="@+id/et_h_ket"
         android:layout_width="match_parent"
