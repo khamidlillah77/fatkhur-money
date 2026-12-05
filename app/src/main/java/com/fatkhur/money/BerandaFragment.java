@@ -13,6 +13,8 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.fatkhur.money.bisnis.BisnisRepository;
+import com.fatkhur.money.bisnis.ModelBisnis;
 import com.fatkhur.money.widget.WidgetUpdater;
 
 import java.util.List;
@@ -49,6 +51,11 @@ public class BerandaFragment extends Fragment implements TransaksiAdapter.OnLong
                 .putExtra(QuickInputActivity.EXTRA_JENIS, QuickInputActivity.JENIS_MASUK)));
         v.findViewById(R.id.aksi_scan).setOnClickListener(x ->
             startActivity(new Intent(requireContext(), OcrStrukActivity.class)));
+        v.findViewById(R.id.btn_tambah_kecil).setOnClickListener(x ->
+            startActivity(new Intent(requireContext(), TambahTransaksiActivity.class)));
+        v.findViewById(R.id.aksi_buka_usaha).setOnClickListener(x -> {
+            if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).bukaTabBisnis();
+        });
     }
 
     @Override
@@ -73,9 +80,30 @@ public class BerandaFragment extends Fragment implements TransaksiAdapter.OnLong
             stripAdapter.submit(db.semuaDompet());
 
             muatKesehatan();
+            muatUsaha();
         } catch (Exception ignored) {
             // DB bermasalah: jangan crash
         }
+    }
+
+    private void muatUsaha() {
+        View card = getView().findViewById(R.id.card_usaha);
+        if (card == null) return;
+        BisnisRepository repo = new BisnisRepository(requireContext());
+        if (!repo.adaUsaha()) {
+            card.setVisibility(View.GONE);
+            return;
+        }
+        ModelBisnis.Ringkasan r = repo.ringkasan();
+        card.setVisibility(View.VISIBLE);
+        ((TextView) getView().findViewById(R.id.tv_usaha_judul)).setText("Usaha · " + repo.namaUsaha());
+        ((TextView) getView().findViewById(R.id.tv_usaha_ringkas)).setText(
+            "Kas " + Util.rupiah(r.kas) + " · Stok " + Util.rupiah(r.nilaiStok)
+                + " · Piutang " + Util.rupiah(r.piutang) + " · Utang " + Util.rupiah(r.utang)
+                + " · Laba bulan ini " + Util.rupiah(r.labaBersihBulanIni));
+        ((TextView) getView().findViewById(R.id.tv_usaha_aset)).setText(
+            "Aset bersih usaha " + Util.rupiah(r.asetBersih)
+                + " · Total kekayaan " + Util.rupiah(db.totalSaldo() + r.asetBersih));
     }
 
     private void muatKesehatan() {
