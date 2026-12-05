@@ -4,7 +4,9 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
 import android.widget.EditText;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -51,7 +53,7 @@ public class LainnyaFragment extends Fragment {
             startActivity(new android.content.Intent(requireContext(), TanyaAiActivity.class)));
 
         TextView tv = v.findViewById(R.id.tv_versi);
-        tv.setText("Fatkhur Money v" + BuildConfig.VERSION_NAME);
+        tv.setText("Harta Manager v" + BuildConfig.VERSION_NAME);
     }
 
     @Override
@@ -92,10 +94,16 @@ public class LainnyaFragment extends Fragment {
                             try {
                                 long n = Long.parseLong(et.getText().toString().trim());
                                 if (n <= 0) return;
-                                long katKeluar = kategoriTransferKeluar();
-                                long katMasuk = kategoriTransferMasuk();
-                                db.tambahTransaksi(DbHelper.JENIS_KELUAR, n, katKeluar, dompet.get(w1).id, "Transfer ke " + dompet.get(w2).nama);
-                                db.tambahTransaksi(DbHelper.JENIS_MASUK, n, katMasuk, dompet.get(w2).id, "Transfer dari " + dompet.get(w1).nama);
+                                Dompet asal = dompet.get(w1);
+                                Dompet tujuan = dompet.get(w2);
+                                if (db.saldoDompetById(asal.id) < n) {
+                                    Toast.makeText(requireContext(), "Saldo " + asal.nama + " tidak cukup", Toast.LENGTH_SHORT).show();
+                                    return;
+                                }
+                                if (!db.transferDana(asal.id, tujuan.id, n, "Transfer ke " + tujuan.nama)) {
+                                    Toast.makeText(requireContext(), "Gagal transfer", Toast.LENGTH_SHORT).show();
+                                    return;
+                                }
                                 WidgetUpdater.updateAll(requireContext());
                                 Toast.makeText(requireContext(), "Transfer " + Util.rupiah(n), Toast.LENGTH_SHORT).show();
                             } catch (NumberFormatException e) {
@@ -109,19 +117,6 @@ public class LainnyaFragment extends Fragment {
                 .show())
             .setNegativeButton("Batal", null)
             .show();
-    }
-
-    private long kategoriTransferKeluar() {
-        List<Kategori> l = db.kategoriByJenis(DbHelper.JENIS_KELUAR);
-        for (Kategori k : l) if (k.nama.toLowerCase().contains("transfer")) return k.id;
-        long id = db.tambahKategori("Transfer", "↔", DbHelper.JENIS_KELUAR);
-        return id;
-    }
-
-    private long kategoriTransferMasuk() {
-        List<Kategori> l = db.kategoriByJenis(DbHelper.JENIS_MASUK);
-        for (Kategori k : l) if (k.nama.toLowerCase().contains("transfer")) return k.id;
-        return db.tambahKategori("Transfer", "↔", DbHelper.JENIS_MASUK);
     }
 
     private void dialogKelolaDompet() {
@@ -253,6 +248,8 @@ public class LainnyaFragment extends Fragment {
         EditText ket = v.findViewById(R.id.et_h_ket);
         EditText tempo = v.findViewById(R.id.et_h_tempo);
         ((TextView) v.findViewById(R.id.tv_h_judul)).setText(jenis == 0 ? "Hutang Baru (saya berutang)" : "Piutang Baru (saya dipinjami)");
+        Spinner spDompet = v.findViewById(R.id.sp_h_dompet);
+        isiSpinnerDompet(spDompet, 0);
 
         new AlertDialog.Builder(requireContext())
             .setView(v)
@@ -261,14 +258,15 @@ public class LainnyaFragment extends Fragment {
                     long n = Long.parseLong(nominal.getText().toString().trim());
                     long jatuh = 0;
                     try {
-                        int hari = Integer.parseInt(ket.getText().toString().trim());
+                        int hari = Integer.parseInt(tempo.getText().toString().trim());
                         if (hari > 0) {
                             Calendar c = Calendar.getInstance();
                             c.add(Calendar.DAY_OF_MONTH, hari);
                             jatuh = c.getTimeInMillis();
                         }
                     } catch (Exception ignored) { }
-                    db.tambahHutang(jenis, nama.getText().toString().trim(), n, "", jatuh);
+                    db.tambahHutang(jenis, nama.getText().toString().trim(), n,
+                        ket.getText().toString().trim(), jatuh, dompetTerpilih(spDompet));
                     adapter.submit(db.semuaHutang());
                 } catch (NumberFormatException e) {
                     Toast.makeText(requireContext(), "Nominal tidak valid", Toast.LENGTH_SHORT).show();
@@ -303,20 +301,28 @@ public class LainnyaFragment extends Fragment {
 
             h.ikon.setText(piutang ? "💚" : "❤️");
             h.nama.setText(t.nama + (piutang ? " (dipinjami)" : " (hutang)"));
-            String sub = Util.rupiah(sisa) + " tersisa dari " + Util.rupiah(t.nominal);
+            String sub = Util.rupiah(sisa) + " tersisa dari " + Util.rupiah(t.nominal)
+                + " · " + namaDompet(t.dompetId);
             if (t.jatuhTempo > 0) sub += " · tempo " + Util.tanggal(t.jatuhTempo);
             h.sub.setText(sub);
             h.bayar.setOnClickListener(x -> {
                 if (sisa <= 0 || !isAdded()) return;
-                db.bayarHutang(t.id, sisa);
-                // catat pengeluaran/pemasukan nyata ke transaksi
-                if (piutang) {
-                    db.tambahTransaksi(DbHelper.JENIS_MASUK, sisa, kategoriLainnyaMasuk(), dompetPertama(), "Pelunasan piutang: " + t.nama);
-                } else {
-                    db.tambahTransaksi(DbHelper.JENIS_KELUAR, sisa, kategoriLainnyaKeluar(), dompetPertama(), "Pelunasan hutang: " + t.nama);
+                long dompetId = t.dompetId > 0 ? t.dompetId : dompetPertama();
+                if (dompetId <= 0) {
+                    Toast.makeText(requireContext(), "Belum ada dompet", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                if (!piutang && db.saldoDompetById(dompetId) < sisa) {
+                    Toast.makeText(requireContext(), "Saldo " + db.dompetById(dompetId).nama + " tidak cukup", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                long dibayar = db.lunaskanHutang(t.id, piutang ? kategoriLainnyaMasuk() : kategoriLainnyaKeluar());
+                if (dibayar <= 0) {
+                    Toast.makeText(requireContext(), "Gagal melunasi", Toast.LENGTH_SHORT).show();
+                    return;
                 }
                 WidgetUpdater.updateAll(ctx);
-                Toast.makeText(ctx, "Lunas: " + Util.rupiah(sisa), Toast.LENGTH_SHORT).show();
+                Toast.makeText(ctx, "Lunas: " + Util.rupiah(dibayar), Toast.LENGTH_SHORT).show();
                 adapter.submit(db.semuaHutang());
             });
             h.itemView.setOnLongClickListener(x -> {
@@ -363,5 +369,31 @@ public class LainnyaFragment extends Fragment {
     private long dompetPertama() {
         List<Dompet> d = db.semuaDompet();
         return d.isEmpty() ? 0 : d.get(0).id;
+    }
+
+    private String namaDompet(long id) {
+        long dipakai = id > 0 ? id : dompetPertama();
+        if (dipakai <= 0) return "👛 —";
+        return "👛 " + db.dompetById(dipakai).nama;
+    }
+
+    private void isiSpinnerDompet(Spinner sp, long selectedId) {
+        List<Dompet> l = db.semuaDompet();
+        String[] nama = new String[l.size()];
+        int idx = 0;
+        for (int i = 0; i < l.size(); i++) {
+            Dompet d = l.get(i);
+            nama[i] = "👛 " + d.nama + " · " + Util.rupiah(db.saldoDompet(d));
+            if (d.id == selectedId) idx = i;
+        }
+        sp.setAdapter(new ArrayAdapter<>(requireContext(),
+            android.R.layout.simple_spinner_dropdown_item, nama));
+        if (idx < nama.length) sp.setSelection(idx);
+    }
+
+    private long dompetTerpilih(Spinner sp) {
+        int pos = sp.getSelectedItemPosition();
+        List<Dompet> l = db.semuaDompet();
+        return pos >= 0 && pos < l.size() ? l.get(pos).id : 0;
     }
 }
