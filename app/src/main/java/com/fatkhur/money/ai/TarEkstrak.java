@@ -5,22 +5,28 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
 
 /**
- * Ekstraktor tar (ustar/GNU) dua-pass:
- *  - Pass 1: tulis semua file & direktori; symlink dikumpulkan dulu.
- *  - Pass 2: resolve symlink. Coba symlink asli; bila filesystem menolak,
- *    ubah symlink ke target dalam-tree menjadi salinan (file/direktori).
+ * Ekstraktor tar (ustar/GNU/PAX) dua-pass untuk rootfs Ubuntu.
  *
- * Urutan penting: symlink (/bin -> usr/bin) bisa muncul SEBELUM targetnya,
- * jadi resolusi dilakukan setelah semua file diolah.
+ * Poin penting:
+ *  - Header PAX ('x'/'g') tidak pernah ditulis sebagai berkas; isinya dibaca
+ *    hanya untuk override `path=`/`linkpath=`.
+ *  - Symlink absolut di dalam guest (`/usr/bin/mawk`) dibuat sebagai symlink
+ *    RELATIF terhadap lokasi host (`../../usr/bin/mawk`). Symlink relatif
+ *    berlaku sama di host maupun di dalam proot; menyimpan path absolut akan
+ *    menunjuk filesystem Android dan rusak.
+ *  - Hardlink dicoba `link(2)`, bila ditolak SELinux berkas disalin.
+ *  - Permission diambil dari header tar (bukan daftar prefiks), karena bash,
+ *    bun, dan semua binary di rootfs butuh bit exec.
  */
 public final class TarEkstrak {
 
@@ -31,28 +37,38 @@ public final class TarEkstrak {
     static final class Tautan {
         final File lokasi;
         final String target;
+        final boolean keras;
 
-        Tautan(File lokasi, String target) {
+        Tautan(File lokasi, String target, boolean keras) {
             this.lokasi = lokasi;
             this.target = target;
+            this.keras = keras;
         }
     }
 
     private final List<Tautan> tunda = new ArrayList<>();
+    private final List<Object[]> modeDir = new ArrayList<>();
+    private final Set<String> sudahAda = new HashSet<>();
 
     private TarEkstrak() { }
 
     public static void ekstrak(InputStream in, File tujuan, Progres cb) throws IOException {
-        TarEkstrak e = new TarEkstrak();
-        e.jalankan(in, tujuan, cb);
+        ekstrak(in, -1L, tujuan, cb);
     }
 
-    private void jalankan(InputStream in, File tujuan, Progres cb) throws IOException {
+    public static void ekstrak(InputStream in, long total, File tujuan, Progres cb) throws IOException {
+        TarEkstrak e = new TarEkstrak();
+        e.jalankan(in, total, tujuan, cb);
+    }
+
+    private void jalankan(InputStream in, long total, File tujuan, Progres cb) throws IOException {
         tujuan.mkdirs();
         byte[] header = new byte[512];
         long totalTerkirim = 0;
         String longName = null;
         String longLink = null;
+        String paxPath = null;
+        String paxLink = null;
 
         while (true) {
             int dibaca = bacaPenuh(in, header, 512);
@@ -63,7 +79,7 @@ public final class TarEkstrak {
             long ukuran = oktal(header, 124, 12);
             totalTerkirim += 512;
 
-            if (tipe == 'L') { // GNU long name
+            if (tipe == 'L') {
                 longName = bacaTeks(in, ukuran);
                 lewati(in, padding(ukuran));
                 totalTerkirim += ukuran + padding(ukuran);
@@ -75,13 +91,28 @@ public final class TarEkstrak {
                 totalTerkirim += ukuran + padding(ukuran);
                 continue;
             }
+            if (tipe == 'x' || tipe == 'g') {
+                String isi = bacaTeks(in, ukuran);
+                lewati(in, padding(ukuran));
+                totalTerkirim += ukuran + padding(ukuran);
+                String p = nilaiPax(isi, "path");
+                if (p != null) paxPath = p;
+                String l = nilaiPax(isi, "linkpath");
+                if (l != null) paxLink = l;
+                continue;
+            }
 
-            String nama = longName != null ? longName : nama(header, 0, 100);
-            String prefiks = longName != null ? "" : nama(header, 345, 155);
-            if (!prefiks.isEmpty()) nama = prefiks + "/" + nama;
-            String tautan = longLink != null ? longLink : nama(header, 157, 100);
+            String nama = paxPath != null ? paxPath : (longName != null ? longName : nama(header, 0, 100));
+            if (paxPath == null && longName == null) {
+                String prefiks = nama(header, 345, 155);
+                if (!prefiks.isEmpty()) nama = prefiks + "/" + nama;
+            }
+            String tautan = paxLink != null ? paxLink : (longLink != null ? longLink : nama(header, 157, 100));
+            int mode = (int) oktal(header, 100, 8);
             longName = null;
             longLink = null;
+            paxPath = null;
+            paxLink = null;
 
             nama = rapikan(nama);
             if (nama == null) {
@@ -91,21 +122,27 @@ public final class TarEkstrak {
             }
 
             File keluar = new File(tujuan, nama);
+            if (!sudahAda.add(nama)) {
+                lewati(in, ukuran + padding(ukuran));
+                totalTerkirim += ukuran + padding(ukuran);
+                continue;
+            }
 
             switch (tipe) {
-                case '5': // direktori
+                case '5':
                     keluar.mkdirs();
+                    modeDir.add(new Object[]{keluar, mode});
                     break;
 
-                case '2': // symlink: TUNDA sampai semua file selesai
-                    tunda.add(new Tautan(keluar, tautan));
+                case '2':
+                    tunda.add(new Tautan(keluar, tautan, false));
                     break;
 
-                case '1': // hardlink: tunda juga
-                    tunda.add(new Tautan(keluar, tautan));
+                case '1':
+                    tunda.add(new Tautan(keluar, tautan, true));
                     break;
 
-                case '6': // fifo/device placeholder
+                case '6':
                     keluar.getParentFile().mkdirs();
                     if (!keluar.exists()) new FileOutputStream(keluar).close();
                     break;
@@ -115,85 +152,113 @@ public final class TarEkstrak {
                 case '7':
                 default:
                     keluar.getParentFile().mkdirs();
-                    if (keluar.exists() && keluar.isDirectory()) break;
+                    if (keluar.isDirectory()) break;
                     if (ukuran > 0) {
                         tulisFile(in, keluar, ukuran);
-                        tandaiExec(nama, keluar);
+                        terapkanMode(keluar, mode, false);
                     } else {
                         if (!keluar.exists()) new FileOutputStream(keluar).close();
+                        terapkanMode(keluar, mode, false);
                     }
                     break;
             }
             lewati(in, padding(ukuran));
             totalTerkirim += ukuran + padding(ukuran);
-            if (cb != null) cb.onProgres(totalTerkirim, totalTerkirim + 1024);
+            if (cb != null) cb.onProgres(totalTerkirim, total > 0 ? total : totalTerkirim + 1024);
         }
 
-        // Pass 2: resolve symlink setelah semua file ada
         for (Tautan t : tunda) {
-            resolve(t.lokasi, t.target, tujuan);
+            if (t.keras) pasangHardlink(t.lokasi, t.target, tujuan);
+            else pasangSymlink(t.lokasi, t.target, tujuan);
         }
         tunda.clear();
+
+        for (Object[] d : modeDir) {
+            terapkanMode((File) d[0], (Integer) d[1], true);
+        }
+        modeDir.clear();
+        sudahAda.clear();
     }
 
-    /** Resolve satu tautan ke target dalam-tree. */
-    private void resolve(File lokasi, String target, File root) {
-        if (Files.isSymbolicLink(lokasi.toPath())) {
-            try { Files.delete(lokasi.toPath()); } catch (Exception ignored) { }
-        }
+    private void pasangHardlink(File lokasi, String target, File root) {
+        lokasi.getParentFile().mkdirs();
+        File sumber = new File(root, rapikan(target) == null ? target : rapikan(target));
+        try {
+            if (sumber.isFile()) {
+                Files.createLink(lokasi.toPath(), sumber.toPath());
+                return;
+            }
+        } catch (Exception ignored) { }
+        try {
+            if (sumber.isFile()) {
+                Files.copy(sumber.toPath(), lokasi.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            } else {
+                lokasi.mkdirs();
+            }
+        } catch (Exception ignored) { }
+    }
 
-        File targetAbs;
+    private void pasangSymlink(File lokasi, String target, File root) {
+        lokasi.getParentFile().mkdirs();
+        if (Files.isSymbolicLink(lokasi.toPath())) return;
+        if (lokasi.exists()) return;
+
         String bersih = target.replace("//", "/");
+        File targetAbs;
         if (bersih.startsWith("/")) {
             targetAbs = new File(root, bersih.substring(1));
         } else {
             targetAbs = new File(lokasi.getParentFile(), bersih);
         }
 
-        // coba symlink asli dulu (umumnya bisa di getFilesDir)
         try {
-            Path p = lokasi.toPath();
-            Files.createSymbolicLink(p, Paths(lokasi, target, bersih));
+            Path induk = lokasi.getParentFile().toPath();
+            Path rel = induk.relativize(targetAbs.toPath());
+            Files.createSymbolicLink(lokasi.toPath(), rel);
             return;
         } catch (Exception ignored) { }
 
-        // fallback: salin target (file / direktori) ke lokasi
+        // Symlink ditolak filesystem. Menyalin direktori besar (usr/bin) akan
+        // menggandakan rootfs, jadi hanya berkas biasa yang boleh disalin.
+        if (targetAbs.isFile()) {
+            try {
+                Files.copy(targetAbs.toPath(), lokasi.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            } catch (Exception ignored) { }
+        }
+    }
+
+    private static void terapkanMode(File f, int mode, boolean direktori) {
+        int bit = mode & 0777;
+        bit |= direktori ? 0700 : 0600;
+        StringBuilder teks = new StringBuilder(9);
+        String aksara = "rwxrwxrwx";
+        for (int i = 0; i < 9; i++) teks.append((bit & (1 << (8 - i))) != 0 ? aksara.charAt(i) : '-');
         try {
-            copyResolved(targetAbs, lokasi);
-        } catch (Exception ignored) { }
-    }
-
-    private Path Paths(File lokasi, String target, String bersih) {
-        // jaga-jaga agar target absolut tidak menunjuk ke luar chroot:
-        // selalu buat relatif ke akar ekstraksi (guna path tar, rootfs ubuntu relatif).
-        return java.nio.file.Paths.get(bersih.startsWith("/") ? bersih.substring(1) : bersih);
-    }
-
-    private void copyResolved(File src, File dst) {
-        try {
-            if (src.isDirectory()) {
-                dst.mkdirs();
-                File[] isi = src.listFiles();
-                if (isi != null) for (File c : isi) copyResolved(c, new File(dst, c.getName()));
-            } else if (src.isFile()) {
-                dst.getParentFile().mkdirs();
-                Files.copy(src.toPath(), dst.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            } else {
-                dst.mkdirs();
-            }
-        } catch (Exception ignored) { }
-    }
-
-    private static void tandaiExec(String nama, File f) {
-        if (nama.startsWith("usr/bin/") || nama.startsWith("bin/")
-            || nama.startsWith("usr/sbin/") || nama.startsWith("sbin/")
-            || nama.startsWith("usr/lib/") || nama.startsWith("lib/")
-            || nama.startsWith("usr/local/")) {
-            f.setExecutable(true, true);
+            Set<PosixFilePermission> perm = PosixFilePermissions.fromString(teks.toString());
+            Files.setPosixFilePermissions(f.toPath(), perm);
+        } catch (Exception ignored) {
+            if ((bit & 0100) != 0) f.setExecutable(true, false);
+            if ((bit & 0400) != 0) f.setReadable(true, false);
         }
     }
 
     // ==================== helper ====================
+
+    private static String nilaiPax(String isi, String kunci) {
+        String awalan = kunci + "=";
+        for (String baris : isi.split("\n")) {
+            int spasi = baris.indexOf(' ');
+            String isiBaris = spasi >= 0 ? baris.substring(spasi + 1) : baris;
+            if (isiBaris.startsWith(awalan)) {
+                String v = isiBaris.substring(awalan.length());
+                while (v.endsWith("\n") || v.endsWith("\r") || v.endsWith("\u0000")) {
+                    v = v.substring(0, v.length() - 1);
+                }
+                return v.isEmpty() ? null : v;
+            }
+        }
+        return null;
+    }
 
     private static void tulisFile(InputStream in, File keluar, long ukuran) throws IOException {
         try (FileOutputStream out = new FileOutputStream(keluar)) {
@@ -202,6 +267,7 @@ public final class TarEkstrak {
             while (sisa > 0) {
                 int n = in.read(buf, 0, (int) Math.min(buf.length, sisa));
                 if (n < 0) break;
+                if (n == 0) continue;
                 out.write(buf, 0, n);
                 sisa -= n;
             }
@@ -247,6 +313,7 @@ public final class TarEkstrak {
         while (sudah < n) {
             int r = in.read(buf, sudah, n - sudah);
             if (r < 0) break;
+            if (r == 0) continue;
             sudah += r;
         }
         return sudah;
@@ -267,6 +334,7 @@ public final class TarEkstrak {
         while (sisa > 0) {
             int r = in.read(buf, 0, (int) Math.min(buf.length, sisa));
             if (r < 0) break;
+            if (r == 0) continue;
             sisa -= r;
         }
     }
