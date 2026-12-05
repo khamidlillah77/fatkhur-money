@@ -5,8 +5,11 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -27,6 +30,7 @@ public class ToolsFragment extends Fragment {
     private DbHelper db;
     private BudgetAdapter budgetAdapter;
     private TagihanAdapter tagihanAdapter;
+    private RutinAdapter rutinAdapter;
     private TargetAdapter targetAdapter;
 
     @Override
@@ -53,8 +57,14 @@ public class ToolsFragment extends Fragment {
         rvG.setLayoutManager(new LinearLayoutManager(requireContext()));
         rvG.setAdapter(targetAdapter);
 
+        rutinAdapter = new RutinAdapter();
+        RecyclerView rvR = v.findViewById(R.id.rv_rutin);
+        rvR.setLayoutManager(new LinearLayoutManager(requireContext()));
+        rvR.setAdapter(rutinAdapter);
+
         v.findViewById(R.id.btn_tambah_budget).setOnClickListener(x -> dialogBudget());
         v.findViewById(R.id.btn_tambah_tagihan).setOnClickListener(x -> dialogTagihan());
+        v.findViewById(R.id.btn_tambah_rutin).setOnClickListener(x -> dialogRutin());
         v.findViewById(R.id.btn_tambah_target).setOnClickListener(x -> dialogTarget(-1));
     }
 
@@ -69,6 +79,7 @@ public class ToolsFragment extends Fragment {
         try {
             budgetAdapter.submit(db.semuaBudget(), db.pengeluaranPerKategoriBulanIni());
             tagihanAdapter.submit(db.semuaTagihan());
+            rutinAdapter.submit(db.semuaRutin());
             targetAdapter.submit(db.semuaTarget());
         } catch (Exception ignored) {
             // DB bermasalah: tampil kosong, jangan crash
@@ -126,6 +137,8 @@ public class ToolsFragment extends Fragment {
         ((TextView) v.findViewById(R.id.tv_h_judul)).setText("Tagihan Rutin Baru");
         ket.setHint("Tanggal tagihan tiap bulan (1..28)");
         tempo.setVisibility(View.GONE);
+        Spinner spDompet = v.findViewById(R.id.sp_h_dompet);
+        isiSpinnerDompet(spDompet, 0);
 
         new AlertDialog.Builder(requireContext())
             .setView(v)
@@ -135,7 +148,7 @@ public class ToolsFragment extends Fragment {
                     int hari = 1;
                     try { hari = Integer.parseInt(ket.getText().toString().trim()); } catch (Exception ignored) { }
                     hari = Math.max(1, Math.min(28, hari));
-                    db.tambahTagihan(nama.getText().toString().trim(), n, hari);
+                    db.tambahTagihan(nama.getText().toString().trim(), n, hari, dompetTerpilih(spDompet));
                     refresh();
                 } catch (NumberFormatException e) {
                     Toast.makeText(requireContext(), "Nominal tidak valid", Toast.LENGTH_SHORT).show();
@@ -244,16 +257,23 @@ public class ToolsFragment extends Fragment {
             h.nama.setText("🧾 " + t.nama);
             String kapan = t.terakhirDicatat == 0 ? "belum pernah dicatat"
                 : "terakhir: " + Util.tanggal(t.terakhirDicatat);
-            h.sub.setText("Tgl " + t.hariKe + " tiap bulan · " + kapan);
+            h.sub.setText("Tgl " + t.hariKe + " tiap bulan · " + namaDompet(t.dompetId) + " · " + kapan);
             h.nominal.setText(Util.rupiah(t.nominal));
             h.catat.setOnClickListener(x -> {
                 if (!isAdded()) return;
-                long kategoriId = 0;
-                for (Kategori k : db.kategoriByJenis(DbHelper.JENIS_KELUAR)) {
-                    if (k.nama.toLowerCase().contains("tagihan")) { kategoriId = k.id; break; }
+                long dompetId = t.dompetId > 0 ? t.dompetId : dompetPertama();
+                if (dompetId <= 0) {
+                    Toast.makeText(requireContext(), "Belum ada dompet", Toast.LENGTH_SHORT).show();
+                    return;
                 }
-                db.tambahTransaksi(DbHelper.JENIS_KELUAR, t.nominal, kategoriId, dompetPertama(), t.nama);
-                db.tandaiTagihanTercatat(t.id);
+                if (db.saldoDompetById(dompetId) < t.nominal) {
+                    Toast.makeText(requireContext(), "Saldo " + db.dompetById(dompetId).nama + " tidak cukup", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                if (!db.catatTagihan(t.id, db.kategoriTagihanId())) {
+                    Toast.makeText(requireContext(), "Gagal mencatat tagihan", Toast.LENGTH_SHORT).show();
+                    return;
+                }
                 WidgetUpdater.updateAll(requireContext());
                 Toast.makeText(requireContext(), "Tercatat: " + Util.rupiah(t.nominal), Toast.LENGTH_SHORT).show();
                 refresh();
@@ -342,26 +362,81 @@ public class ToolsFragment extends Fragment {
 
     private void dialogSetorKe(Target t) {
         if (!isAdded()) return;
+        long sisa = t.nominalTarget - t.terkumpul;
+        if (sisa <= 0) {
+            Toast.makeText(requireContext(), "Target sudah tercapai", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        List<Dompet> sumber = new ArrayList<>();
+        for (Dompet d : db.semuaDompet()) {
+            if (d.id != t.dompetId) sumber.add(d);
+        }
+        if (sumber.isEmpty()) {
+            Toast.makeText(requireContext(), "Butuh dompet sumber selain dompet tabungan", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        LinearLayout kotak = new LinearLayout(requireContext());
+        kotak.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        kotak.setPadding(pad, pad, pad, pad);
+
+        TextView label = new TextView(requireContext());
+        label.setText("Dari dompet");
+        label.setTextColor(requireContext().getColor(R.color.muted));
+        label.setTextSize(12);
+
+        Spinner sp = new Spinner(requireContext());
+        String[] nama = new String[sumber.size()];
+        for (int i = 0; i < sumber.size(); i++) {
+            Dompet d = sumber.get(i);
+            nama[i] = "👛 " + d.nama + " · " + Util.rupiah(db.saldoDompet(d));
+        }
+        sp.setAdapter(new ArrayAdapter<>(requireContext(),
+            android.R.layout.simple_spinner_dropdown_item, nama));
+
         EditText et = new EditText(requireContext());
-        et.setHint("Jumlah setor, contoh 500000");
+        et.setHint("Jumlah setor (sisa " + Util.rupiah(sisa) + ")");
         et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
 
+        kotak.addView(label);
+        kotak.addView(sp);
+        kotak.addView(et);
+
         new AlertDialog.Builder(requireContext())
-            .setTitle(t.ikon + " " + t.nama + " · terkumpul " + Util.rupiah(t.terkumpul))
-            .setView(et)
+            .setTitle(t.ikon + " " + t.nama + " · " + Util.rupiah(t.terkumpul) + " / " + Util.rupiah(t.nominalTarget))
+            .setView(kotak)
             .setPositiveButton("Setor", (d, w) -> {
+                int pos = sp.getSelectedItemPosition();
+                if (pos < 0 || pos >= sumber.size()) return;
+                Dompet asal = sumber.get(pos);
+                long n;
                 try {
-                    long n = Long.parseLong(et.getText().toString().trim());
-                    if (n <= 0) throw new NumberFormatException();
-                    db.setorTarget(t.id, n);
-                    WidgetUpdater.updateAll(requireContext());
-                    if (t.terkumpul + n >= t.nominalTarget) {
-                        Toast.makeText(requireContext(), "🎉 Target \"" + t.nama + "\" tercapai!", Toast.LENGTH_LONG).show();
-                    }
-                    refresh();
+                    n = Long.parseLong(et.getText().toString().trim());
                 } catch (NumberFormatException e) {
                     Toast.makeText(requireContext(), "Nominal tidak valid", Toast.LENGTH_SHORT).show();
+                    return;
                 }
+                if (n <= 0) {
+                    Toast.makeText(requireContext(), "Nominal tidak valid", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                if (db.saldoDompet(asal) < Math.min(n, sisa)) {
+                    Toast.makeText(requireContext(), "Saldo " + asal.nama + " tidak cukup", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                long disetor = db.setorTarget(t.id, n, asal.id);
+                if (disetor <= 0) {
+                    Toast.makeText(requireContext(), "Gagal menyetor", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                WidgetUpdater.updateAll(requireContext());
+                Toast.makeText(requireContext(), "Disetor " + Util.rupiah(disetor) + " ke tabungan", Toast.LENGTH_SHORT).show();
+                if (t.terkumpul + disetor >= t.nominalTarget) {
+                    Toast.makeText(requireContext(), "🎉 Target \"" + t.nama + "\" tercapai!", Toast.LENGTH_LONG).show();
+                }
+                refresh();
             })
             .setNeutralButton("Hapus target", (d, w) -> {
                 db.hapusTarget(t.id);
@@ -445,5 +520,179 @@ public class ToolsFragment extends Fragment {
     private long dompetPertama() {
         List<Dompet> d = db.semuaDompet();
         return d.isEmpty() ? 0 : d.get(0).id;
+    }
+
+    private String namaDompet(long id) {
+        long dipakai = id > 0 ? id : dompetPertama();
+        if (dipakai <= 0) return "👛 —";
+        return "👛 " + db.dompetById(dipakai).nama;
+    }
+
+    private void isiSpinnerDompet(Spinner sp, long selectedId) {
+        List<Dompet> l = db.semuaDompet();
+        String[] nama = new String[l.size()];
+        int idx = 0;
+        for (int i = 0; i < l.size(); i++) {
+            Dompet d = l.get(i);
+            nama[i] = "👛 " + d.nama + " · " + Util.rupiah(db.saldoDompet(d));
+            if (d.id == selectedId) idx = i;
+        }
+        sp.setAdapter(new ArrayAdapter<>(requireContext(),
+            android.R.layout.simple_spinner_dropdown_item, nama));
+        if (idx < nama.length) sp.setSelection(idx);
+    }
+
+    private long dompetTerpilih(Spinner sp) {
+        int pos = sp.getSelectedItemPosition();
+        List<Dompet> l = db.semuaDompet();
+        return pos >= 0 && pos < l.size() ? l.get(pos).id : 0;
+    }
+
+    // ===== Tagihan Rutin (cicilan dengan target & periode) =====
+
+    private void dialogRutin() {
+        if (!isAdded()) return;
+        View v = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_rutin, null, false);
+        EditText nama = v.findViewById(R.id.et_r_nama);
+        EditText target = v.findViewById(R.id.et_r_target);
+        EditText per = v.findViewById(R.id.et_r_per);
+        android.widget.Spinner sp = v.findViewById(R.id.sp_r_periode);
+        sp.setAdapter(new android.widget.ArrayAdapter<>(requireContext(),
+            android.R.layout.simple_spinner_dropdown_item, new String[]{"Harian", "Mingguan", "Bulanan"}));
+        Spinner spDompet = v.findViewById(R.id.sp_r_dompet);
+        isiSpinnerDompet(spDompet, 0);
+
+        new AlertDialog.Builder(requireContext())
+            .setView(v)
+            .setPositiveButton("Simpan", (d, w) -> {
+                try {
+                    String n = nama.getText().toString().trim();
+                    long t = Long.parseLong(target.getText().toString().trim());
+                    long p = Long.parseLong(per.getText().toString().trim());
+                    if (n.isEmpty() || t <= 0) throw new NumberFormatException();
+                    db.tambahRutin(n, t, sp.getSelectedItemPosition(), p, dompetTerpilih(spDompet));
+                    WidgetUpdater.updateAll(requireContext());
+                    refresh();
+                } catch (NumberFormatException e) {
+                    Toast.makeText(requireContext(), "Isi nama & nominal dengan benar", Toast.LENGTH_SHORT).show();
+                }
+            })
+            .setNegativeButton("Batal", null)
+            .show();
+    }
+
+    private void dialogBayarRutin(Rutin r) {
+        if (!isAdded()) return;
+        long sisa = r.target - r.terkumpul;
+        if (sisa <= 0) {
+            Toast.makeText(requireContext(), "Cicilan sudah lunas", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        long dompetId = r.dompetId > 0 ? r.dompetId : dompetPertama();
+        if (dompetId <= 0) {
+            Toast.makeText(requireContext(), "Belum ada dompet", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        EditText et = new EditText(requireContext());
+        et.setHint("Jumlah bayar (sisa " + Util.rupiah(sisa) + ")");
+        et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        if (r.perPeriode > 0) et.setText(String.valueOf(r.perPeriode));
+
+        new AlertDialog.Builder(requireContext())
+            .setTitle("Bayar: " + r.nama + " · " + Util.rupiah(r.terkumpul) + " / " + Util.rupiah(r.target))
+            .setMessage("Dari " + namaDompet(dompetId))
+            .setView(et)
+            .setPositiveButton("Bayar", (d, w) -> {
+                try {
+                    long n = Long.parseLong(et.getText().toString().trim());
+                    if (n <= 0) throw new NumberFormatException();
+                    long perlu = Math.min(n, sisa);
+                    if (db.saldoDompetById(dompetId) < perlu) {
+                        Toast.makeText(requireContext(), "Saldo " + db.dompetById(dompetId).nama + " tidak cukup", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    long dibayar = db.bayarRutin(r.id, n, db.kategoriCicilanId());
+                    if (dibayar <= 0) {
+                        Toast.makeText(requireContext(), "Gagal membayar", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    WidgetUpdater.updateAll(requireContext());
+                    Toast.makeText(requireContext(), "Dibayar " + Util.rupiah(dibayar), Toast.LENGTH_SHORT).show();
+                    refresh();
+                } catch (NumberFormatException e) {
+                    Toast.makeText(requireContext(), "Nominal tidak valid", Toast.LENGTH_SHORT).show();
+                }
+            })
+            .setNegativeButton("Batal", null)
+            .show();
+    }
+
+    private class RutinAdapter extends RecyclerView.Adapter<RutinHolder> {
+        private final List<Rutin> data = new ArrayList<>();
+        private android.content.Context ctx;
+
+        void submit(List<Rutin> l) {
+            data.clear();
+            data.addAll(l);
+            notifyDataSetChanged();
+        }
+
+        @NonNull
+        @Override
+        public RutinHolder onCreateViewHolder(@NonNull ViewGroup p, int vt) {
+            ctx = p.getContext();
+            return new RutinHolder(LayoutInflater.from(ctx).inflate(R.layout.item_rutin, p, false));
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull RutinHolder h, int pos) {
+            Rutin r = data.get(pos);
+            h.nama.setText(r.nama + (r.selesai ? "  ✅" : ""));
+            h.sub.setText("Cicilan " + Util.rupiah(r.perPeriode) + " / " + r.labelPeriode()
+                + " · " + namaDompet(r.dompetId));
+            h.nilai.setText(Util.rupiah(r.terkumpul) + " / " + Util.rupiah(r.target));
+            h.persen.setText(r.persen() + "%");
+            h.bar.setProgress(r.persen());
+            h.bar.setProgressTintList(android.content.res.ColorStateList.valueOf(
+                ctx.getColor(r.selesai ? R.color.income : R.color.primary)));
+
+            h.itemView.setOnClickListener(x -> { if (isAdded()) dialogBayarRutin(r); });
+            h.bayar.setOnClickListener(x -> { if (isAdded()) dialogBayarRutin(r); });
+            h.hapus.setOnClickListener(x -> {
+                if (!isAdded()) return;
+                new AlertDialog.Builder(requireContext())
+                    .setTitle("Hapus tagihan rutin")
+                    .setMessage(r.nama)
+                    .setPositiveButton("Hapus", (d, w) -> {
+                        db.hapusRutin(r.id);
+                        WidgetUpdater.updateAll(requireContext());
+                        refresh();
+                    })
+                    .setNegativeButton("Batal", null)
+                    .show();
+            });
+        }
+
+        @Override
+        public int getItemCount() {
+            return data.size();
+        }
+    }
+
+    static class RutinHolder extends RecyclerView.ViewHolder {
+        TextView nama, sub, nilai, persen, bayar, hapus;
+        ProgressBar bar;
+
+        RutinHolder(View v) {
+            super(v);
+            nama = v.findViewById(R.id.tv_rt_nama);
+            sub = v.findViewById(R.id.tv_rt_sub);
+            nilai = v.findViewById(R.id.tv_rt_nilai);
+            persen = v.findViewById(R.id.tv_rt_persen);
+            bar = v.findViewById(R.id.pb_rutin);
+            bayar = v.findViewById(R.id.btn_rt_bayar);
+            hapus = v.findViewById(R.id.btn_rt_hapus);
+        }
     }
 }
