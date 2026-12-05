@@ -9,8 +9,10 @@ public class Hutang {
     public String keterangan;
     public long jatuhTempo; // 0 = tidak ada
     public long waktu;
+    public long dompetId; // dompet default untuk pelunasan
 
-    public Hutang(long id, int jenis, String nama, long nominal, long terbayar, String keterangan, long jatuhTempo, long waktu) {
+    public Hutang(long id, int jenis, String nama, long nominal, long terbayar, String keterangan,
+                  long jatuhTempo, long waktu, long dompetId) {
         this.id = id;
         this.jenis = jenis;
         this.nama = nama;
@@ -19,5 +21,6 @@ public class Hutang {
         this.keterangan = keterangan;
         this.jatuhTempo = jatuhTempo;
         this.waktu = waktu;
+        this.dompetId = dompetId;
     }
 }
