@@ -1,7 +1,7 @@
 {
-    "versiTerbaru":  "2.2.15",
-    "versionCode":  24,
-    "urlApk":  "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.15/HartaManager-v2.2.15.apk",
-    "urlRelease":  "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.15",
-    "catatan":  "Hotfix migrasi database v6/v7 ke v8 agar update tidak force close. Modul Bisnis juga menampilkan pesan error, bukan crash, bila data gagal dimuat."
+    "versiTerbaru": "2.2.16",
+    "versionCode": 25,
+    "urlApk": "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.16/HartaManager-v2.2.16.apk",
+    "urlRelease": "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.16",
+    "catatan": "Tombol + Tambah Produk Baru kini tersedia langsung di layar Restock dan Jual, lengkap dengan dialog pembimbing saat varian kosong dan tombol + Produk Baru di picker varian."
 }
