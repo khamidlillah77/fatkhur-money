@@ -1,8 +1,8 @@
 local.properties
 build/
 .gradle/
-*.keystore
-*.jks
 .idea/
-*.apk
 app/build/
+*.apk
+*.apk.idsig
+*.idsig
