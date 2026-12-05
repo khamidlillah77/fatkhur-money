@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.FatkhurMoney" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:fontFamily">@font/plus_jakarta_sans</item>
+        <item name="fontFamily">@font/plus_jakarta_sans</item>
         <item name="colorPrimary">@color/primary</item>
         <item name="android:colorBackground">@color/background</item>
         <item name="colorSurface">@color/surface</item>
@@ -12,6 +14,8 @@
     </style>
 
     <style name="Theme.FatkhurMoney.Dialog" parent="Theme.Material3.Dark.Dialog">
+        <item name="android:fontFamily">@font/plus_jakarta_sans</item>
+        <item name="fontFamily">@font/plus_jakarta_sans</item>
         <item name="colorPrimary">@color/primary</item>
         <item name="android:colorBackground">@color/background</item>
         <item name="colorSurface">@color/surface</item>
@@ -30,6 +34,15 @@
 
     <style name="NavIndikator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
         <item name="android:background">@drawable/nav_indikator</item>
+    </style>
+
+    <!-- Pengganti IkonAksi berbasis emoji: ubin kaca berisi ikon vektor -->
+    <style name="IkonAksiVektor">
+        <item name="android:layout_width">56dp</item>
+        <item name="android:layout_height">56dp</item>
+        <item name="android:layout_gravity">center_horizontal</item>
+        <item name="android:background">@drawable/bg_ikon_aksi</item>
+        <item name="android:padding">15dp</item>
     </style>
 
     <style name="IkonAksi">

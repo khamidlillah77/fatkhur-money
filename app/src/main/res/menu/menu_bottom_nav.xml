@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:id="@+id/nav_beranda" android:icon="@android:drawable/ic_menu_today" android:title="Beranda" />
-    <item android:id="@+id/nav_laporan" android:icon="@android:drawable/ic_menu_sort_by_size" android:title="Laporan" />
-    <item android:id="@+id/nav_bisnis" android:icon="@android:drawable/ic_menu_manage" android:title="Bisnis" />
-    <item android:id="@+id/nav_tools" android:icon="@android:drawable/ic_menu_preferences" android:title="Tools" />
-    <item android:id="@+id/nav_lainnya" android:icon="@android:drawable/ic_menu_more" android:title="Lainnya" />
+    <item android:id="@+id/nav_beranda" android:icon="@drawable/ic_nav_beranda" android:title="Beranda" />
+    <item android:id="@+id/nav_laporan" android:icon="@drawable/ic_nav_laporan" android:title="Laporan" />
+    <item android:id="@+id/nav_bisnis" android:icon="@drawable/ic_nav_bisnis" android:title="Bisnis" />
+    <item android:id="@+id/nav_tools" android:icon="@drawable/ic_nav_tools" android:title="Tools" />
+    <item android:id="@+id/nav_lainnya" android:icon="@drawable/ic_nav_lainnya" android:title="Lainnya" />
 </menu>

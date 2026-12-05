@@ -22,4 +22,16 @@
     <color name="widget_expense">#FF6B7A</color>
     <color name="widget_income_bg">#CC1A2C24</color>
     <color name="widget_expense_bg">#CC2E1A20</color>
+
+    <!-- Redesign 2027 (tahap 1): gradasi & kaca -->
+    <color name="primary_light">#A79BFF</color>
+    <color name="gradasi_awal">#7C6CFF</color>
+    <color name="gradasi_tengah">#4A3FE0</color>
+    <color name="gradasi_akhir">#3EDCC8</color>
+    <color name="surface_glass">#0FFFFFFF</color>
+    <color name="glass_stroke">#1AFFFFFF</color>
+    <color name="nav_bg">#F210131F</color>
+    <color name="warning_soft">#17FFC24B</color>
+    <!-- Menyatu dengan latar gambar logo baru (#070A15 hasil sampel piksel sudut logo) -->
+    <color name="ic_launcher_bg">#070A15</color>
 </resources>

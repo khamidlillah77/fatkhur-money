@@ -27,9 +27,16 @@
                 android:paddingTop="14dp"
                 android:paddingEnd="14dp">
 
+                <ImageView
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:contentDescription="@string/app_name"
+                    android:src="@drawable/logo_baru" />
+
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
                     android:layout_weight="1"
                     android:text="Harta Manager"
                     android:textColor="@color/on_surface"
@@ -42,7 +49,8 @@
                     android:layout_height="40dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Tambah transaksi"
-                    android:src="@android:drawable/ic_input_add"
+                    android:padding="8dp"
+                    android:src="@drawable/ic_tambah"
                     app:tint="@color/primary" />
             </LinearLayout>
 
@@ -53,7 +61,7 @@
                 android:layout_marginStart="16dp"
                 android:layout_marginEnd="16dp"
                 android:layout_marginTop="14dp"
-                android:background="@drawable/bg_hero"
+                android:background="@drawable/bg_hero_gradasi"
                 android:orientation="vertical"
                 android:padding="22dp"
                 android:elevation="6dp">
@@ -109,7 +117,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="↓ MASUK"
+                            android:text="MASUK"
                             android:textColor="#8FD8C4"
                             android:textSize="9sp"
                             android:letterSpacing="0.1" />
@@ -137,7 +145,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="↑ KELUAR"
+                            android:text="KELUAR"
                             android:textColor="#F0A9B2"
                             android:textSize="9sp"
                             android:letterSpacing="0.1" />
@@ -304,6 +312,7 @@
                         <ProgressBar
                             android:id="@+id/pb_komponen_tabungan"
                             style="?android:attr/progressBarStyleHorizontal"
+                            android:progressDrawable="@drawable/pb_gradasi"
                             android:layout_width="match_parent"
                             android:layout_height="6dp"
                             android:layout_marginTop="4dp"
@@ -320,6 +329,7 @@
                         <ProgressBar
                             android:id="@+id/pb_komponen_konsisten"
                             style="?android:attr/progressBarStyleHorizontal"
+                            android:progressDrawable="@drawable/pb_gradasi"
                             android:layout_width="match_parent"
                             android:layout_height="6dp"
                             android:layout_marginTop="4dp"
@@ -343,6 +353,7 @@
                         <ProgressBar
                             android:id="@+id/pb_komponen_hutang"
                             style="?android:attr/progressBarStyleHorizontal"
+                            android:progressDrawable="@drawable/pb_gradasi"
                             android:layout_width="match_parent"
                             android:layout_height="6dp"
                             android:layout_marginTop="4dp"
@@ -359,6 +370,7 @@
                         <ProgressBar
                             android:id="@+id/pb_komponen_cadangan"
                             style="?android:attr/progressBarStyleHorizontal"
+                            android:progressDrawable="@drawable/pb_gradasi"
                             android:layout_width="match_parent"
                             android:layout_height="6dp"
                             android:layout_marginTop="4dp"
@@ -384,12 +396,10 @@
                     android:orientation="vertical"
                     android:background="?attr/selectableItemBackground">
 
-                    <TextView style="@style/IkonAksi"
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
-                        android:layout_gravity="center_horizontal"
-                        android:text="↑"
-                        android:textColor="@color/expense" />
+                    <ImageView style="@style/IkonAksiVektor"
+                        android:contentDescription="Keluar"
+                        android:src="@drawable/ic_aksi_keluar"
+                        app:tint="@color/expense" />
 
                     <TextView style="@style/TeksAksi"
                         android:layout_width="wrap_content"
@@ -406,12 +416,10 @@
                     android:orientation="vertical"
                     android:background="?attr/selectableItemBackground">
 
-                    <TextView style="@style/IkonAksi"
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
-                        android:layout_gravity="center_horizontal"
-                        android:text="↓"
-                        android:textColor="@color/income" />
+                    <ImageView style="@style/IkonAksiVektor"
+                        android:contentDescription="Masuk"
+                        android:src="@drawable/ic_aksi_masuk"
+                        app:tint="@color/income" />
 
                     <TextView style="@style/TeksAksi"
                         android:layout_width="wrap_content"
@@ -428,12 +436,10 @@
                     android:orientation="vertical"
                     android:background="?attr/selectableItemBackground">
 
-                    <TextView style="@style/IkonAksi"
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
-                        android:layout_gravity="center_horizontal"
-                        android:text="📷"
-                        android:textColor="@color/accent" />
+                    <ImageView style="@style/IkonAksiVektor"
+                        android:contentDescription="Scan Struk"
+                        android:src="@drawable/ic_aksi_scan"
+                        app:tint="@color/accent" />
 
                     <TextView style="@style/TeksAksi"
                         android:layout_width="wrap_content"
@@ -450,12 +456,10 @@
                     android:orientation="vertical"
                     android:background="?attr/selectableItemBackground">
 
-                    <TextView style="@style/IkonAksi"
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
-                        android:layout_gravity="center_horizontal"
-                        android:text="↔"
-                        android:textColor="@color/primary" />
+                    <ImageView style="@style/IkonAksiVektor"
+                        android:contentDescription="Transfer"
+                        android:src="@drawable/ic_aksi_transfer"
+                        app:tint="@color/primary_light" />
 
                     <TextView style="@style/TeksAksi"
                         android:layout_width="wrap_content"
@@ -482,7 +486,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="40dp"
                 android:gravity="center"
-                android:text="Belum ada transaksi 🌱"
+                android:text="Belum ada transaksi"
                 android:textColor="@color/muted"
                 android:visibility="gone" />
         </LinearLayout>

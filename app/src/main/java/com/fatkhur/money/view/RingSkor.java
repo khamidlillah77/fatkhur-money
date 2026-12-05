@@ -19,6 +19,7 @@ public class RingSkor extends View {
     private float skor = 0f;      // 0..100
     private float tampil = 0f;    // animasi
     private int warna = 0xFF3DD68C;
+    private boolean modeGradasi = false; // redesign 2027: gradasi ungu ke tosca
 
     private final Paint pTrack = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pRing = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -29,6 +30,12 @@ public class RingSkor extends View {
         pTrack.setStyle(Paint.Style.STROKE);
         pRing.setStyle(Paint.Style.STROKE);
         pRing.setStrokeCap(Paint.Cap.ROUND);
+    }
+
+    /** Mode gradasi merek: ungu #7C6CFF ke tosca #3EDCC8 (dipakai di Laporan). */
+    public void setSkorGradasi(float nilai) {
+        modeGradasi = true;
+        setSkor(nilai, 0xFF3EDCC8);
     }
 
     public void setSkor(float nilai, int warnaBaru) {
@@ -61,7 +68,16 @@ public class RingSkor extends View {
         float sweep = 360f * tampil / 100f;
         if (sweep > 0.5f) {
             pRing.setStrokeWidth(stroke);
-            pRing.setShader(new SweepGradient(cx, cy, warna, warna & 0x66FFFFFF | (warna & 0xFF000000)));
+            if (modeGradasi) {
+                SweepGradient gradasi = new SweepGradient(cx, cy,
+                    new int[]{0xFF7C6CFF, 0xFF3EDCC8, 0xFF7C6CFF}, null);
+                android.graphics.Matrix m = new android.graphics.Matrix();
+                m.setRotate(-90, cx, cy);
+                gradasi.setLocalMatrix(m);
+                pRing.setShader(gradasi);
+            } else {
+                pRing.setShader(new SweepGradient(cx, cy, warna, warna & 0x66FFFFFF | (warna & 0xFF000000)));
+            }
             canvas.drawArc(oval, -90, sweep, false, pRing);
             pRing.setShader(null);
 

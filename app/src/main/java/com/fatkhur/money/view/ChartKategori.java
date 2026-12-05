@@ -15,9 +15,10 @@ import java.util.List;
 /** Chart donut pengeluaran per kategori, digambar manual (tanpa library). */
 public class ChartKategori extends View {
 
+    // Palet redesign 2027: selaras mockup (ungu, tosca, kuning, merah muda, hijau)
     public static final int[] WARNA = {
-        0xFF6C5CE7, 0xFF00CEC9, 0xFFFF6B6B, 0xFFFDCB6E, 0xFF2ECC9A,
-        0xFFE17055, 0xFF74B9FF, 0xFFA29BFE, 0xFFFF8FAB, 0xFF55E6C1
+        0xFF7C6CFF, 0xFF3EDCC8, 0xFFFFC24B, 0xFFFF6B7A, 0xFF3DD68C,
+        0xFFA79BFF, 0xFF7BE3D0, 0xFFFFD98A, 0xFFFF9FB0, 0xFF74B9FF
     };
 
     public static class Potongan {

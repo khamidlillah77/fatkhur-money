@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikon vektor redesign 2027: garis rounded 1.8, warna mengikuti tint pemakai. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="#FFFFFF">
+    <path android:pathData="M6,4 L9,4 A2,2 0 0 1 11,6 L11,9 A2,2 0 0 1 9,11 L6,11 A2,2 0 0 1 4,9 L4,6 A2,2 0 0 1 6,4 Z" android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M15,4 L18,4 A2,2 0 0 1 20,6 L20,9 A2,2 0 0 1 18,11 L15,11 A2,2 0 0 1 13,9 L13,6 A2,2 0 0 1 15,4 Z" android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M6,13 L9,13 A2,2 0 0 1 11,15 L11,18 A2,2 0 0 1 9,20 L6,20 A2,2 0 0 1 4,18 L4,15 A2,2 0 0 1 6,13 Z" android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M15,13 L18,13 A2,2 0 0 1 20,15 L20,18 A2,2 0 0 1 18,20 L15,20 A2,2 0 0 1 13,18 L13,15 A2,2 0 0 1 15,13 Z" android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+</vector>

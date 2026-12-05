@@ -67,13 +67,16 @@ public class LaporanFragment extends Fragment {
         List<ChartKategori.Potongan> urut = new ArrayList<>();
         for (HashMap.Entry<Long, Long> e : perKategori.entrySet()) {
             Kategori k = mapKat.get(e.getKey());
-            urut.add(new ChartKategori.Potongan(k == null ? "?" : k.ikon + " " + k.nama, e.getValue()));
+            // Redesign 2027: nama bersih tanpa emoji (ikon digantikan titik + bar berwarna)
+            urut.add(new ChartKategori.Potongan(k == null ? "?" : k.nama, e.getValue()));
         }
         urut.sort((a, b) -> Long.compare(b.nilai, a.nilai));
 
+        long terbesar = urut.isEmpty() ? 0 : urut.get(0).nilai;
         for (int i = 0; i < Math.min(urut.size(), ChartKategori.WARNA.length); i++) {
             potongan.add(urut.get(i));
-            legenda.add(new ItemLegenda(ChartKategori.WARNA[i], urut.get(i).nama, Util.rupiah(urut.get(i).nilai)));
+            int persen = terbesar > 0 ? (int) Math.round(urut.get(i).nilai * 100.0 / terbesar) : 0;
+            legenda.add(new ItemLegenda(ChartKategori.WARNA[i], urut.get(i).nama, Util.rupiah(urut.get(i).nilai), persen));
         }
 
         ((ChartKategori) getView().findViewById(R.id.chart_kategori)).setData(potongan);
@@ -107,23 +110,26 @@ public class LaporanFragment extends Fragment {
         tvSkor.setTextColor(warna);
         tvLabel.setText(h.label);
         tvLabel.setTextColor(warna);
+        // Ring skor gradasi ungu ke tosca; pb memakai drawable gradasi (tanpa tint)
+        ((com.fatkhur.money.view.RingSkor) getView().findViewById(R.id.ring_kesehatan)).setSkorGradasi(h.skor);
         pb.setProgress(h.skor);
-        pb.setProgressTintList(android.content.res.ColorStateList.valueOf(warna));
         tvPesan.setText(h.pesan);
-        tvDetail.setText("💾 Tabungan bulan ini: " + Util.rupiah(h.tabunganBulanIni)
+        tvDetail.setText("Tabungan bulan ini: " + Util.rupiah(h.tabunganBulanIni)
             + " (" + Math.round(h.rasioTabungan * 100) + "% dari pemasukan)"
-            + "\n🛡 Dana darurat: bertahan ±" + h.hariCadangan + " hari dari saldo");
+            + "\nDana darurat: bertahan ±" + h.hariCadangan + " hari dari saldo");
     }
 
     static class ItemLegenda {
         final int warna;
         final String nama;
         final String nilai;
+        final int persen; // proporsi terhadap kategori terbesar (untuk lebar bar)
 
-        ItemLegenda(int w, String n, String v) {
+        ItemLegenda(int w, String n, String v, int p) {
             warna = w;
             nama = n;
             nilai = v;
+            persen = p;
         }
     }
 
@@ -148,6 +154,8 @@ public class LaporanFragment extends Fragment {
             h.dot.getBackground().setTint(it.warna);
             h.nama.setText(it.nama);
             h.nilai.setText(it.nilai);
+            h.bar.setProgress(it.persen);
+            h.bar.setProgressTintList(android.content.res.ColorStateList.valueOf(it.warna));
         }
 
         @Override
@@ -159,12 +167,14 @@ public class LaporanFragment extends Fragment {
     static class HolderLegenda extends RecyclerView.ViewHolder {
         View dot;
         TextView nama, nilai;
+        ProgressBar bar;
 
         HolderLegenda(View v) {
             super(v);
             dot = v.findViewById(R.id.dot_warna);
             nama = v.findViewById(R.id.tv_legenda_nama);
             nilai = v.findViewById(R.id.tv_legenda_nilai);
+            bar = v.findViewById(R.id.pb_legenda);
         }
     }
 }

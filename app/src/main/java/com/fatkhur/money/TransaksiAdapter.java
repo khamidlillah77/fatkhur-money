@@ -3,6 +3,7 @@ package com.fatkhur.money;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -87,7 +88,8 @@ public class TransaksiAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
         Kategori k = db.kategoriById(t.kategoriId);
         Dompet d = db.dompetById(t.dompetId);
 
-        h.ikon.setText(k.ikon);
+        // Redesign 2027: emoji kategori di DB dipetakan ke ikon vektor saat render
+        IkonKategori.tampilkan(h.ikonVektor, h.ikon, k.ikon);
         h.judul.setText(t.keterangan.isEmpty() ? k.nama : t.keterangan);
         h.sub.setText(k.nama + " · " + d.nama);
         boolean masuk = t.jenis == DbHelper.JENIS_MASUK;
@@ -120,10 +122,12 @@ public class TransaksiAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
 
     static class Holder extends RecyclerView.ViewHolder {
         TextView ikon, judul, sub, nominal, jam;
+        ImageView ikonVektor;
 
         Holder(View v) {
             super(v);
             ikon = v.findViewById(R.id.tv_ikon);
+            ikonVektor = v.findViewById(R.id.iv_ikon);
             judul = v.findViewById(R.id.tv_judul);
             sub = v.findViewById(R.id.tv_sub);
             nominal = v.findViewById(R.id.tv_nominal);

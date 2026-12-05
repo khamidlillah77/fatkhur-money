@@ -4,30 +4,46 @@
     android:layout_height="wrap_content"
     android:layout_marginBottom="6dp"
     android:background="@drawable/bg_kartu"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
+    android:orientation="vertical"
     android:padding="12dp">
 
-    <View
-        android:id="@+id/dot_warna"
-        android:layout_width="12dp"
-        android:layout_height="12dp"
-        android:background="@drawable/bg_ikon" />
-
-    <TextView
-        android:id="@+id/tv_legenda_nama"
-        android:layout_width="0dp"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="10dp"
-        android:layout_weight="1"
-        android:textColor="@color/on_surface"
-        android:textSize="13sp" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-    <TextView
-        android:id="@+id/tv_legenda_nilai"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:textColor="@color/muted"
-        android:textSize="13sp"
-        android:textStyle="bold" />
+        <View
+            android:id="@+id/dot_warna"
+            android:layout_width="12dp"
+            android:layout_height="12dp"
+            android:background="@drawable/bg_ikon" />
+
+        <TextView
+            android:id="@+id/tv_legenda_nama"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:textColor="@color/on_surface"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/tv_legenda_nilai"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/muted"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Bar proporsi kategori (gradasi warna kategori, di-tint dari kode) -->
+    <ProgressBar
+        android:id="@+id/pb_legenda"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="9dp"
+        android:layout_marginTop="9dp"
+        android:max="100"
+        android:progressDrawable="@drawable/pb_legenda" />
 </LinearLayout>
