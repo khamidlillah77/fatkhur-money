@@ -2,6 +2,7 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@+id/nav_beranda" android:icon="@android:drawable/ic_menu_today" android:title="Beranda" />
     <item android:id="@+id/nav_laporan" android:icon="@android:drawable/ic_menu_sort_by_size" android:title="Laporan" />
-    <item android:id="@+id/nav_tools" android:icon="@android:drawable/ic_menu_manage" android:title="Tools" />
+    <item android:id="@+id/nav_bisnis" android:icon="@android:drawable/ic_menu_manage" android:title="Bisnis" />
+    <item android:id="@+id/nav_tools" android:icon="@android:drawable/ic_menu_preferences" android:title="Tools" />
     <item android:id="@+id/nav_lainnya" android:icon="@android:drawable/ic_menu_more" android:title="Lainnya" />
 </menu>
