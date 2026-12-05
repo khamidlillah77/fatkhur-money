@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
+    android:fillViewport="true"
     android:padding="20dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
 
     <View
         android:layout_width="40dp"
@@ -107,8 +112,11 @@
             android:id="@+id/btn_batal"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:minHeight="48dp"
             android:layout_weight="1"
             android:layout_marginEnd="8dp"
+            android:singleLine="true"
+            android:textSize="14sp"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:text="@string/batal" />
 
@@ -116,8 +124,12 @@
             android:id="@+id/btn_simpan"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:minHeight="48dp"
             android:layout_weight="1"
+            android:singleLine="true"
+            android:textSize="14sp"
             android:backgroundTint="@color/primary"
             android:text="@string/simpan" />
     </LinearLayout>
 </LinearLayout>
+</ScrollView>
