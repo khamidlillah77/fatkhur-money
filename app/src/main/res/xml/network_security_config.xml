@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Mesin AI berjalan sebagai bridge HTTP di 127.0.0.1:20129. Sejak targetSdk 28
+  Android memblokir cleartext secara default, termasuk ke loopback, sehingga
+  /health dan /v1/chat/completions gagal "Cleartext HTTP traffic not permitted".
+  Pengecualian dibatasi ke loopback saja; seluruh trafik keluar tetap HTTPS.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>
