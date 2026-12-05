@@ -1,7 +1,7 @@
 {
-    "versiTerbaru":  "2.2.12",
-    "versionCode":  21,
-    "urlApk":  "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.12/HartaManager-v2.2.12.apk",
-    "urlRelease":  "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.12",
-    "catatan":  "Tombol chat AI, sinkronisasi dompet untuk tagihan/cicilan/hutang, tabungan punya dompet sendiri, transfer tidak dihitung pemasukan/pengeluaran, dan nama baru Harta Manager."
+    "versiTerbaru":  "2.2.14",
+    "versionCode":  23,
+    "urlApk":  "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.14/HartaManager-v2.2.14.apk",
+    "urlRelease":  "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.14",
+    "catatan":  "Bisnis fase 2: nomor seri, scan barcode, retur penjualan/pembelian, stock opname, peringatan stok/expiry, struk, dan Tanya AI Bisnis."
 }
