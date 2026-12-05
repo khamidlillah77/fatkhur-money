@@ -21,9 +21,9 @@ public class SaldoWidget extends AppWidgetProvider {
             RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_saldo);
             isiData(ctx, rv);
             rv.setOnClickPendingIntent(R.id.btn_keluar,
-                QuickActionsWidget.buka(ctx, QuickInputActivity.JENIS_KELUAR));
+                WidgetAksi.buka(ctx, QuickInputActivity.JENIS_KELUAR));
             rv.setOnClickPendingIntent(R.id.btn_masuk,
-                QuickActionsWidget.buka(ctx, QuickInputActivity.JENIS_MASUK));
+                WidgetAksi.buka(ctx, QuickInputActivity.JENIS_MASUK));
             mgr.updateAppWidget(id, rv);
         }
     }
@@ -33,6 +33,8 @@ public class SaldoWidget extends AppWidgetProvider {
         rv.setTextViewText(R.id.w_saldo, Util.rupiah(db.totalSaldo()));
         rv.setTextViewText(R.id.w_keluar_bulan,
             "Keluar bulan ini: " + Util.rupiah(db.totalBulanIni()[1]));
+        rv.setTextViewText(R.id.w_masuk_bulan,
+            "Masuk bulan ini: " + Util.rupiah(db.totalBulanIni()[0]));
     }
 
     /** Dipanggil dari app saat data berubah agar angka langsung segar. */
