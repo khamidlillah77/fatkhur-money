@@ -36,6 +36,14 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    /** Dipakai kartu ringkasan usaha di Beranda. */
+    public void bukaTabBisnis() {
+        if (pager == null) return;
+        pager.setCurrentItem(2, false);
+        BottomNavigationView nav = findViewById(R.id.bottom_nav);
+        if (nav != null) nav.setSelectedItemId(R.id.nav_bisnis);
+    }
+
     private void init() {
         if (sudahInit) return;
         sudahInit = true;
@@ -48,15 +56,16 @@ public class MainActivity extends AppCompatActivity {
             public Fragment createFragment(int position) {
                 switch (position) {
                     case 1: return new LaporanFragment();
-                    case 2: return new ToolsFragment();
-                    case 3: return new LainnyaFragment();
+                    case 2: return new com.fatkhur.money.bisnis.BisnisFragment();
+                    case 3: return new ToolsFragment();
+                    case 4: return new LainnyaFragment();
                     default: return new BerandaFragment();
                 }
             }
 
             @Override
             public int getItemCount() {
-                return 4;
+                return 5;
             }
         });
         pager.setUserInputEnabled(false);
@@ -66,16 +75,17 @@ public class MainActivity extends AppCompatActivity {
         nav.setOnItemSelectedListener(item -> {
             int id = item.getItemId();
             if (id == R.id.nav_laporan) pager.setCurrentItem(1, false);
-            else if (id == R.id.nav_tools) pager.setCurrentItem(2, false);
-            else if (id == R.id.nav_lainnya) pager.setCurrentItem(3, false);
+            else if (id == R.id.nav_bisnis) pager.setCurrentItem(2, false);
+            else if (id == R.id.nav_tools) pager.setCurrentItem(3, false);
+            else if (id == R.id.nav_lainnya) pager.setCurrentItem(4, false);
             else pager.setCurrentItem(0, false);
             return true;
         });
 
-        findViewById(R.id.fab_tambah).setOnClickListener(v ->
-            startActivity(new Intent(this, TambahTransaksiActivity.class)));
+        findViewById(R.id.fab_chat).setOnClickListener(v ->
+            startActivity(new Intent(this, TanyaAiActivity.class)));
 
-        com.fatkhur.money.view.FabDraggable.pasang(findViewById(R.id.fab_tambah));
+        com.fatkhur.money.view.FabDraggable.pasang(findViewById(R.id.fab_chat));
 
         UpdateChecker.cek(this);
 
