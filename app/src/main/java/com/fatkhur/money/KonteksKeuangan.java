@@ -118,6 +118,39 @@ public final class KonteksKeuangan {
             }
         }
 
+        // Daftar nama persis untuk protokol aksi (AI harus memakai nama ini).
+        List<Kategori> katKeluar = db.kategoriByJenis(DbHelper.JENIS_KELUAR);
+        if (!katKeluar.isEmpty()) {
+            s.append("Daftar kategori pengeluaran: ");
+            boolean pertama = true;
+            for (Kategori k : katKeluar) {
+                if (!pertama) s.append(", ");
+                s.append(k.nama);
+                pertama = false;
+            }
+            s.append("\n");
+        }
+        List<Kategori> katMasuk = db.kategoriByJenis(DbHelper.JENIS_MASUK);
+        if (!katMasuk.isEmpty()) {
+            s.append("Daftar kategori pemasukan: ");
+            boolean pertama = true;
+            for (Kategori k : katMasuk) {
+                if (!pertama) s.append(", ");
+                s.append(k.nama);
+                pertama = false;
+            }
+            s.append("\n");
+        }
+
+        // Simulasi cicilan deterministik (dihitung lokal; AI hanya menarasikan).
+        try {
+            String sim = com.fatkhur.money.asisten.SimulasiCicilan.teks(ctx);
+            if (sim != null && !sim.isEmpty()) {
+                s.append(sim.replace("🧮 Simulasi cicilan (dihitung dari data aplikasimu):",
+                    "Simulasi cicilan (hitungan lokal, sebutkan angka ini persis bila ditanya):")).append("\n");
+            }
+        } catch (Exception ignored) { }
+
         List<Transaksi> terbaru = db.pengeluaranTerbaru(8);
         if (!terbaru.isEmpty()) {
             s.append("Pengeluaran terakhir:\n");

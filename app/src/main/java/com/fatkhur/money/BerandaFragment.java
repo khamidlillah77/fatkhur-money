@@ -81,9 +81,26 @@ public class BerandaFragment extends Fragment implements TransaksiAdapter.OnLong
 
             muatKesehatan();
             muatUsaha();
+            muatBriefing();
         } catch (Exception ignored) {
             // DB bermasalah: jangan crash
         }
+    }
+
+    /** Kartu Briefing Hari Ini — dihitung lokal (asisten), ketuk → Tanya AI. */
+    private void muatBriefing() {
+        View card = getView().findViewById(R.id.card_briefing);
+        if (card == null) return;
+        String teks = com.fatkhur.money.asisten.BriefingHarian.teks(requireContext());
+        if (teks == null || teks.isEmpty()) {
+            card.setVisibility(View.GONE);
+            return;
+        }
+        // Buang baris judul dari teks chat; kartu sudah punya judul sendiri.
+        String isi = teks.replaceFirst("^☀️ Briefing hari ini:\\s*", "");
+        ((TextView) getView().findViewById(R.id.tv_briefing_isi)).setText(isi);
+        card.setVisibility(View.VISIBLE);
+        card.setOnClickListener(x -> startActivity(new Intent(requireContext(), TanyaAiActivity.class)));
     }
 
     private void muatUsaha() {

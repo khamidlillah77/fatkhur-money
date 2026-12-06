@@ -48,6 +48,8 @@ public class MainActivity extends AppCompatActivity {
     private void init() {
         if (sudahInit) return;
         sudahInit = true;
+        // Jadwalkan notifikasi briefing pagi (idempoten, tanpa dependensi baru).
+        com.fatkhur.money.asisten.BriefingReceiver.jadwalkan(this);
         setContentView(R.layout.activity_main);
 
         pager = findViewById(R.id.pager);
