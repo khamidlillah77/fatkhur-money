@@ -107,6 +107,18 @@
                 android:resource="@xml/saldo_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".widget.BisnisWidget"
+            android:exported="false"
+            android:label="Bisnis">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/bisnis_widget_info" />
+        </receiver>
+
         <service
             android:name=".widget.PengeluaranWidgetService"
             android:exported="false"
