@@ -160,15 +160,35 @@ public class OcrStrukActivity extends AppCompatActivity {
                         isiTotalOtomatis();
                         return;
                     }
-                    // fallback: parser lokal
-                    items.clear();
-                    items.addAll(ParserStruk.parse(baris));
-                    adapter.notifyDataSetChanged();
-                    isiTotalOtomatis();
-                    if (items.isEmpty()) {
-                        Toast.makeText(OcrStrukActivity.this,
-                            "Tidak ada item terdeteksi. Cek kualitas foto.", Toast.LENGTH_LONG).show();
-                    }
+                    // Bukan struk cetak? Coba mode catatan tulisan tangan
+                    // (daftar belanja tangan) sebelum menyerah ke parser lokal.
+                    progress.setVisibility(View.VISIBLE);
+                    TanyaAiActivity.strukturkanCatatan(bitmapTerakhir, baris, hasilCatatan -> {
+                        progress.setVisibility(View.GONE);
+                        if (hasilCatatan != null && !hasilCatatan.isEmpty()) {
+                            items.clear();
+                            for (TanyaAiActivity.ParserStrukHasil h : hasilCatatan) {
+                                if (h.nama != null && h.nama.length() >= 2) {
+                                    items.add(new ParserStruk.Item(h.nama, Math.max(0, h.harga), ""));
+                                }
+                            }
+                            adapter.notifyDataSetChanged();
+                            isiTotalOtomatis();
+                            Toast.makeText(OcrStrukActivity.this,
+                                "Catatan terbaca — periksa item & isi totalnya sebelum simpan.",
+                                Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        // fallback terakhir: parser lokal
+                        items.clear();
+                        items.addAll(ParserStruk.parse(baris));
+                        adapter.notifyDataSetChanged();
+                        isiTotalOtomatis();
+                        if (items.isEmpty()) {
+                            Toast.makeText(OcrStrukActivity.this,
+                                "Tidak ada item terdeteksi. Cek kualitas foto.", Toast.LENGTH_LONG).show();
+                        }
+                    });
                 });
             }
         });

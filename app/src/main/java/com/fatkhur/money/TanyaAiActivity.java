@@ -32,7 +32,13 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import android.content.Intent;
 import android.content.SharedPreferences;
+
+import com.fatkhur.money.asisten.AksiAi;
+import com.fatkhur.money.asisten.BriefingHarian;
+import com.fatkhur.money.asisten.ParserCepat;
+import com.fatkhur.money.asisten.SimulasiCicilan;
 
 /**
  * Tanya AI Keuangan — memakai server AI lokal (bridge di 127.0.0.1:20129).
@@ -99,6 +105,8 @@ public class TanyaAiActivity extends AppCompatActivity {
         findViewById(R.id.btn_refresh_model).setOnClickListener(v -> muatModel());
         findViewById(R.id.btn_kirim).setOnClickListener(v -> kirim());
         findViewById(R.id.btn_batal).setOnClickListener(v -> finish());
+        findViewById(R.id.chip_briefing).setOnClickListener(v -> tampilkanBriefing());
+        findViewById(R.id.chip_simulasi).setOnClickListener(v -> tampilkanSimulasi());
 
         if (!com.fatkhur.money.ai.MesinAi.berjalan()) {
             TextView st = findViewById(R.id.tv_status_model);
@@ -173,10 +181,66 @@ public class TanyaAiActivity extends AppCompatActivity {
         return all;
     }
 
+    /** Chip Briefing: hitung lokal deterministik, tanpa memanggil model. */
+    private void tampilkanBriefing() {
+        eksekutor.execute(() -> {
+            final String teks = BriefingHarian.teks(this);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                riwayat.add(new ChatAdapter.Pesan("ai", teks.isEmpty()
+                    ? "Briefing hari ini kosong — tidak ada tagihan dekat jatuh tempo, stok aman, dan anggaran terkendali. 👍"
+                    : teks));
+                segarkanChat();
+            });
+        });
+    }
+
+    /** Chip Simulasi Cicilan: hitungan lokal deterministik, tanpa memanggil model. */
+    private void tampilkanSimulasi() {
+        eksekutor.execute(() -> {
+            final String teks = SimulasiCicilan.teks(this);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                riwayat.add(new ChatAdapter.Pesan("ai", teks.isEmpty()
+                    ? "Belum ada cicilan aktif yang bisa disimulasikan. Tambahkan dulu lewat menu Tagihan Rutin / Cicilan ya."
+                    : teks));
+                segarkanChat();
+            });
+        });
+    }
+
+    private void segarkanChat() {
+        chatAdapter.submit(riwayat);
+        ((RecyclerView) findViewById(R.id.rv_chat)).scrollToPosition(riwayat.size() - 1);
+    }
+
+    /** Tambahkan kartu-kartu konfirmasi aksi ke riwayat. */
+    private void tambahKartuAksi(List<AksiAi.Usulan> daftar) {
+        for (AksiAi.Usulan u : daftar) {
+            riwayat.add(new ChatAdapter.Pesan(u));
+        }
+        segarkanChat();
+    }
+
     private void kirim() {
         EditText et = findViewById(R.id.et_pertanyaan);
         String tanya = et.getText().toString().trim();
         if (TextUtils.isEmpty(tanya)) return;
+
+        // Jalur cepat lokal: pola "nama nominal, nama nominal" langsung jadi
+        // draf kartu konfirmasi — tanpa menunggu AI, tetap lewat konfirmasi.
+        if (!ParserCepat.tampakSepertiPertanyaan(tanya)) {
+            List<AksiAi.Usulan> cepat = ParserCepat.parse(tanya);
+            if (!cepat.isEmpty()) {
+                et.setText("");
+                riwayat.add(new ChatAdapter.Pesan("user", tanya));
+                riwayat.add(new ChatAdapter.Pesan("ai",
+                    "Siap! Kubuatkan draf catatannya. Periksa nominalnya, lalu ketuk Simpan pada tiap kartu ya."));
+                tambahKartuAksi(cepat);
+                return;
+            }
+        }
+
         if (modelsTersedia.isEmpty() && modelDipilih == null) {
             Toast.makeText(this, "Model belum siap", Toast.LENGTH_SHORT).show();
             return;
@@ -206,15 +270,38 @@ public class TanyaAiActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) return;
                 if (!riwayat.isEmpty()) riwayat.remove(riwayat.size() - 1);
                 if (fJawab == null) {
-                    riwayat.add(new ChatAdapter.Pesan("ai",
-                        "Gagal menjawab. Coba lagi, atau ketuk ikon muat ulang untuk memuat ulang model."));
+                    // Cadangan lokal: pola "nama nominal" tetap bisa jadi draf
+                    // kartu konfirmasi walau AI tidak bisa dihubungi.
+                    List<AksiAi.Usulan> cadangan = ParserCepat.tampakSepertiPertanyaan(tanya)
+                        ? new ArrayList<>() : ParserCepat.parse(tanya);
+                    if (!cadangan.isEmpty()) {
+                        riwayat.add(new ChatAdapter.Pesan("ai",
+                            "AI sedang tidak bisa dihubungi, tapi kubuatkan draf dari pola teksmu. Periksa lalu ketuk Simpan ya."));
+                        tambahKartuAksi(cadangan);
+                    } else {
+                        riwayat.add(new ChatAdapter.Pesan("ai",
+                            "Gagal menjawab. Coba lagi, atau ketuk ikon muat ulang untuk memuat ulang model."));
+                        segarkanChat();
+                    }
                 } else {
-                    riwayat.add(new ChatAdapter.Pesan("ai", fJawab));
+                    // Pisahkan blok aksi terstruktur dari teks jawaban. Parsing
+                    // gagal → jawaban tampil utuh sebagai teks biasa.
+                    AksiAi.HasilParse hp = AksiAi.parse(fJawab);
+                    String teksTampil = hp.teksBersih;
+                    if (!hp.aksi.isEmpty() && teksTampil.isEmpty()) {
+                        teksTampil = "Siap — ini usulannya. Periksa rinciannya, lalu ketuk Simpan bila sudah benar.";
+                    }
+                    riwayat.add(new ChatAdapter.Pesan("ai", teksTampil));
                     if (fDipakai != null) {
                         modelAdapter.setTerpilih(fDipakai);
                         if (!manual) modelDipilih = fDipakai;
                         TextView st = findViewById(R.id.tv_status_model);
                         st.setText("Dijawab: " + fDipakai + (manual ? " (manual)" : " (otomatis)"));
+                    }
+                    if (!hp.aksi.isEmpty()) {
+                        for (AksiAi.Usulan u : hp.aksi) {
+                            riwayat.add(new ChatAdapter.Pesan(u));
+                        }
                     }
                 }
                 chatAdapter.submit(riwayat);
@@ -232,11 +319,20 @@ public class TanyaAiActivity extends AppCompatActivity {
             String konteks = bisnis
                 ? com.fatkhur.money.bisnis.KonteksBisnis.buat(this)
                 : KonteksKeuangan.buat(this);
-            sys.put("content", sistem + "\n\n" + konteks);
+            sys.put("content", sistem + AksiAi.instruksiPrompt(bisnis) + "\n\n" + konteks);
             pesan.put(sys);
             int mulai = Math.max(0, snapshot.size() - 12);
             for (int i = mulai; i < snapshot.size(); i++) {
                 ChatAdapter.Pesan p = snapshot.get(i);
+                if (p.usulan != null) {
+                    // Wakili kartu aksi sebagai catatan asisten agar konteks nyambung.
+                    JSONObject o = new JSONObject();
+                    o.put("role", "assistant");
+                    o.put("content", "[Usulan aksi: " + p.usulan.judul() + " — " + p.usulan.ringkasan().replace('\n', ';')
+                        + (p.usulan.selesai ? " — status: " + p.usulan.statusTeks : " — menunggu konfirmasi pengguna") + "]");
+                    pesan.put(o);
+                    continue;
+                }
                 if ("ai".equals(p.dari) && p.teks.startsWith("Sedang berpikir")) continue; // placeholder
                 JSONObject o = new JSONObject();
                 o.put("role", "ai".equals(p.dari) ? "assistant" : "user");
@@ -308,6 +404,88 @@ public class TanyaAiActivity extends AppCompatActivity {
             }
             UI_ST.post(() -> callback.onHasil(null));
         });
+    }
+
+    /**
+     * Varian untuk CATATAN TULISAN TANGAN (mis. daftar belanja): item boleh
+     * tanpa harga (harga 0) karena daftar tangan sering hanya berisi nama
+     * barang/jumlah. Hasilnya tetap ditinjau pengguna di layar OCR sebelum
+     * disimpan — tidak ada yang tersimpan otomatis.
+     */
+    public static void strukturkanCatatan(Bitmap bmp, List<String> baris, interfaceHasil callback) {
+        eksekutorStatis.execute(() -> {
+            String dataUrl = keDataUrl(bmp);
+            List<String> kandidat = daftarModel();
+            Collections.shuffle(kandidat);
+            if (kandidat.size() > MAKS_COBA) kandidat = new ArrayList<>(kandidat.subList(0, MAKS_COBA));
+            for (String m : kandidat) {
+                List<ParserStrukHasil> out = strukturCatatanSatu(m, dataUrl, baris);
+                if (out != null) {
+                    final List<ParserStrukHasil> f = out;
+                    UI_ST.post(() -> callback.onHasil(f));
+                    return;
+                }
+            }
+            UI_ST.post(() -> callback.onHasil(null));
+        });
+    }
+
+    private static List<ParserStrukHasil> strukturCatatanSatu(String model, String dataUrl, List<String> baris) {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("model", model);
+            JSONArray pesan = new JSONArray();
+            JSONObject sys = new JSONObject();
+            sys.put("role", "system");
+            sys.put("content", "Kamu membaca foto CATATAN BELANJA TULISAN TANGAN. Identifikasi tiap "
+                + "barang yang ditulis beserta harganya BILA tertulis (harga boleh 0 bila tidak ada). "
+                + "Abaikan coretan dan tulisan yang bukan nama barang. "
+                + "Jawab HANYA JSON array tanpa teks lain: [{\"nama\":\"...\",\"harga\":0}]");
+            pesan.put(sys);
+
+            JSONObject usr = new JSONObject();
+            usr.put("role", "user");
+            if (dataUrl != null) {
+                JSONArray content = new JSONArray();
+                JSONObject teks = new JSONObject();
+                teks.put("type", "text");
+                teks.put("text", "Ini foto catatan tulisan tangan. Teks OCR mentah sebagai bantuan:\n"
+                    + new JSONArray(baris).toString());
+                content.put(teks);
+                JSONObject img = new JSONObject();
+                img.put("type", "image_url");
+                JSONObject url = new JSONObject();
+                url.put("url", dataUrl);
+                img.put("image_url", url);
+                content.put(img);
+                usr.put("content", content);
+            } else {
+                usr.put("content", new JSONArray(baris).toString());
+            }
+            pesan.put(usr);
+            body.put("messages", pesan);
+            body.put("max_tokens", 1500);
+
+            String hasil = post(BASE + "/chat/completions", body.toString(), 120000);
+            if (hasil == null) return null;
+            String isi = new JSONObject(hasil).getJSONArray("choices").getJSONObject(0)
+                .getJSONObject("message").optString("content", "");
+            isi = isi.replace("```json", "").replace("```", "").trim();
+            int a = isi.indexOf('[');
+            int b = isi.lastIndexOf(']');
+            if (a < 0 || b <= a) return null;
+            JSONArray arr = new JSONArray(isi.substring(a, b + 1));
+            List<ParserStrukHasil> out = new ArrayList<>();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.getJSONObject(i);
+                String nama = o.optString("nama", "").trim();
+                long harga = Math.max(0, o.optLong("harga", 0));
+                if (nama.length() >= 2) out.add(new ParserStrukHasil(nama, harga));
+            }
+            return out.isEmpty() ? null : out;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private static List<ParserStrukHasil> strukturSatu(String model, String dataUrl, List<String> baris) {
@@ -479,14 +657,24 @@ public class TanyaAiActivity extends AppCompatActivity {
         static class Pesan {
             final String dari; // "user" / "ai"
             final String teks;
+            final AksiAi.Usulan usulan; // non-null → kartu konfirmasi aksi
 
             Pesan(String dari, String teks) {
                 this.dari = dari;
                 this.teks = teks;
+                this.usulan = null;
+            }
+
+            Pesan(AksiAi.Usulan usulan) {
+                this.dari = "aksi";
+                this.teks = "";
+                this.usulan = usulan;
             }
         }
 
         private final List<Pesan> data = new ArrayList<>();
+        private final java.util.concurrent.ExecutorService eksekutorAksi =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
 
         void submit(List<Pesan> l) {
             data.clear();
@@ -497,23 +685,107 @@ public class TanyaAiActivity extends AppCompatActivity {
         @NonNull
         @Override
         public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            int layout = viewType == 0 ? R.layout.item_chat_user : R.layout.item_chat_ai;
+            int layout = viewType == 0 ? R.layout.item_chat_user
+                : viewType == 2 ? R.layout.item_chat_aksi
+                : R.layout.item_chat_ai;
             return new Holder(LayoutInflater.from(parent.getContext()).inflate(layout, parent, false));
         }
 
         @Override
         public void onBindViewHolder(@NonNull Holder h, int pos) {
             ChatAdapter.Pesan p = data.get(pos);
+            if (p.usulan != null) {
+                ikatKartuAksi(h, p.usulan);
+                return;
+            }
             if ("ai".equals(p.dari)) {
                 h.teks.setText(Markdown.rapi(p.teks));
+                if (h.bagikan != null) {
+                    h.bagikan.setOnClickListener(v -> {
+                        Intent kirim = new Intent(Intent.ACTION_SEND);
+                        kirim.setType("text/plain");
+                        kirim.putExtra(Intent.EXTRA_TEXT, p.teks);
+                        v.getContext().startActivity(Intent.createChooser(kirim, "Bagikan"));
+                    });
+                }
             } else {
                 h.teks.setText(p.teks);
             }
         }
 
+        /** Ikat satu kartu konfirmasi aksi. Eksekusi HANYA dari tombol Simpan di sini. */
+        private void ikatKartuAksi(Holder h, AksiAi.Usulan u) {
+            h.aksiJudul.setText("📋 " + u.judul());
+            h.aksiRincian.setText(u.ringkasan());
+
+            boolean adaNominal = u.tipe.equals("transaksi") || u.tipe.equals("transfer")
+                || u.tipe.equals("bayar") || u.tipe.equals("budget") || u.tipe.equals("stok");
+            h.aksiNominal.setVisibility(adaNominal ? View.VISIBLE : View.GONE);
+            if (adaNominal) {
+                h.aksiNominal.setHint(u.tipe.equals("stok") ? "Harga satuan (Rp)"
+                    : u.tipe.equals("budget") ? "Anggaran baru (Rp)" : "Nominal (Rp)");
+                h.aksiNominal.setText(String.valueOf(u.tipe.equals("stok") ? u.hargaSatuan : u.nominal));
+            }
+            boolean adaKet = !u.tipe.equals("tagihan") && !u.tipe.equals("budget");
+            h.aksiKet.setVisibility(adaKet ? View.VISIBLE : View.GONE);
+            if (adaKet) h.aksiKet.setText(u.keterangan);
+
+            boolean aktif = !u.selesai;
+            h.aksiTombol.setVisibility(aktif ? View.VISIBLE : View.GONE);
+            h.aksiNominal.setEnabled(aktif);
+            h.aksiKet.setEnabled(aktif);
+            h.aksiStatus.setVisibility(u.selesai ? View.VISIBLE : View.GONE);
+            if (u.selesai) h.aksiStatus.setText(u.statusTeks);
+
+            h.aksiLewati.setOnClickListener(v -> {
+                u.selesai = true;
+                u.berhasil = false;
+                u.statusTeks = "Dilewati — tidak disimpan.";
+                notifyDataSetChanged();
+            });
+            h.aksiSimpan.setOnClickListener(v -> {
+                // Terapkan edit pengguna dari kartu ke usulan.
+                try {
+                    if (adaNominal) {
+                        long n = Long.parseLong(h.aksiNominal.getText().toString().trim());
+                        if (u.tipe.equals("stok")) u.hargaSatuan = n; else u.nominal = n;
+                    }
+                } catch (Exception ignored) {
+                    Toast.makeText(v.getContext(), "Nominal tidak valid", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                if (adaKet) u.keterangan = h.aksiKet.getText().toString().trim();
+                h.aksiSimpan.setEnabled(false);
+                h.aksiLewati.setEnabled(false);
+                android.content.Context ctx = v.getContext();
+                eksekutorAksi.execute(() -> {
+                    String hasil;
+                    boolean ok;
+                    try {
+                        hasil = AksiAi.eksekusi(ctx, u);
+                        ok = true;
+                    } catch (Exception e) {
+                        hasil = "Gagal: " + e.getMessage();
+                        ok = false;
+                    }
+                    final String fHasil = hasil;
+                    final boolean fOk = ok;
+                    new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                        u.selesai = true;
+                        u.berhasil = fOk;
+                        u.statusTeks = (fOk ? "✓ " : "") + fHasil;
+                        if (fOk) com.fatkhur.money.widget.WidgetUpdater.updateAll(ctx);
+                        notifyDataSetChanged();
+                    });
+                });
+            });
+        }
+
         @Override
         public int getItemViewType(int position) {
-            return "user".equals(data.get(position).dari) ? 0 : 1;
+            Pesan p = data.get(position);
+            if (p.usulan != null) return 2;
+            return "user".equals(p.dari) ? 0 : 1;
         }
 
         @Override
@@ -523,10 +795,24 @@ public class TanyaAiActivity extends AppCompatActivity {
 
         static class Holder extends RecyclerView.ViewHolder {
             TextView teks;
+            TextView bagikan;
+            TextView aksiJudul, aksiRincian, aksiStatus;
+            EditText aksiNominal, aksiKet;
+            View aksiTombol;
+            View aksiSimpan, aksiLewati;
 
             Holder(View v) {
                 super(v);
                 teks = v.findViewById(R.id.tv_chat);
+                bagikan = v.findViewById(R.id.btn_bagikan);
+                aksiJudul = v.findViewById(R.id.tv_aksi_judul);
+                aksiRincian = v.findViewById(R.id.tv_aksi_rincian);
+                aksiStatus = v.findViewById(R.id.tv_aksi_status);
+                aksiNominal = v.findViewById(R.id.et_aksi_nominal);
+                aksiKet = v.findViewById(R.id.et_aksi_keterangan);
+                aksiTombol = v.findViewById(R.id.ll_aksi_tombol);
+                aksiSimpan = v.findViewById(R.id.btn_aksi_simpan);
+                aksiLewati = v.findViewById(R.id.btn_aksi_lewati);
             }
         }
     }
