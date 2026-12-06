@@ -62,6 +62,7 @@ public final class MesinAi {
         "rootfs=2.2.5;layout=pax+symlink-relatif;aset=unduh;gate=crc32";
 
     private static Process proses;
+    /** Ditulis thread eksekutor, dibaca thread UI lewat {@link #mulai} — wajib volatile. */
     private static volatile boolean sedangJalan;
     private static final ExecutorService EKSEKUTOR = Executors.newSingleThreadExecutor();
     private static final Handler UI = new Handler(Looper.getMainLooper());
@@ -118,20 +119,17 @@ public final class MesinAi {
             return;
         }
         if (sedangJalan) {
-            tertunda.add(cb);
+            // Semua akses ke tertunda dikunci: daftar ini ditulis thread UI dan
+            // dibaca thread eksekutor.
+            synchronized (tertunda) { tertunda.add(cb); }
             return;
         }
         sedangJalan = true;
         dibatalkan.set(false);
+        lantaiProgres.set(0);
         final Context app = ctx.getApplicationContext();
 
         EKSEKUTOR.execute(() -> {
-            // semua callback yang ingin diberitahu hasilnya (asli + yang tertunda selama pemasangan)
-            List<Status> semua = new ArrayList<>();
-            semua.add(cb);
-            semua.addAll(tertunda);
-            tertunda.clear();
-
             boolean sukses = false;
             String pesan = "AI siap";
             try {
@@ -146,14 +144,25 @@ public final class MesinAi {
                 kirim(cb, 90, "Menunggu AI siap…");
                 pesan = tungguSiap(120_000);
                 sukses = pesan == null;
-                if (!sukses) pesan = "AI gagal siap: " + pesan;
+                if (!sukses) pesan = pesanSiapRamah(pesan);
                 else pesan = "AI siap";
             } catch (Throwable e) {
                 Log.e(TAG, "gagal menyiapkan AI", e);
-                pesan = "AI gagal: " + e.getClass().getSimpleName()
-                    + (e.getMessage() == null ? "" : (" - " + e.getMessage()));
+                // Teks eksepsi mentah (kelas + pesan teknis) TIDAK boleh sampai
+                // ke pengguna; yang tampil hanya pesan ramah hasil pemetaan.
+                pesan = pesanRamah(e);
             }
             sedangJalan = false;
+            // Callback dikumpulkan di AKHIR pengerjaan, bukan di awal: callback
+            // yang mendaftar SELAMA pemasangan berjalan (rotasi layar, layar
+            // Tanya AI/OCR yang dibuka di tengah pemasangan) dulu tersalin
+            // terlalu dini lalu hilang — layarnya menunggu selamanya.
+            List<Status> semua = new ArrayList<>();
+            semua.add(cb);
+            synchronized (tertunda) {
+                semua.addAll(tertunda);
+                tertunda.clear();
+            }
             final boolean s = sukses;
             final String p = pesan;
             UI.post(() -> {
@@ -162,8 +171,85 @@ public final class MesinAi {
         });
     }
 
+    /** Lantai progres satu kali pengerjaan: persen yang dilaporkan ke UI tidak
+     *  pernah mundur. Tanpa ini bilah progres melompat mundur 99 → 80 → 90
+     *  karena pemasangan melaporkan sampai 99 lalu fase menyalakan server
+     *  melaporkan ulang dari 80. */
+    private static final java.util.concurrent.atomic.AtomicInteger lantaiProgres =
+        new java.util.concurrent.atomic.AtomicInteger(0);
+
     private static void kirim(Status cb, int persen, String pesan) {
-        if (cb != null) UI.post(() -> cb.onProgres(persen, pesan));
+        int p = lantaiProgres.accumulateAndGet(persen, Math::max);
+        if (cb != null) UI.post(() -> cb.onProgres(p, pesan));
+    }
+
+    // =========================================================
+    //  PESAN RAMAH UNTUK PENGGUNA
+    // =========================================================
+
+    /**
+     * Petakan kegagalan teknis menjadi pesan Bahasa Indonesia yang bisa
+     * ditindaklanjuti pengguna. Detail teknis tetap tercatat di log
+     * (Log.e di pemanggil); yang dikembalikan ke UI hanya pesan ini.
+     */
+    static String pesanRamah(Throwable e) {
+        // Telusuri rantai penyebab: yang menentukan saran adalah akar masalahnya.
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof java.net.UnknownHostException) {
+                return "Tidak bisa menjangkau server unduhan — alamatnya tidak "
+                    + "ditemukan. Periksa koneksi internet (WiFi atau data seluler), "
+                    + "lalu ketuk Coba lagi.";
+            }
+            if (t instanceof java.net.SocketTimeoutException) {
+                return "Koneksi ke server unduhan kehabisan waktu. Jaringan mungkin "
+                    + "sedang lambat atau tidak stabil — coba lagi sebentar lagi.";
+            }
+            if (t instanceof javax.net.ssl.SSLException) {
+                return "Koneksi aman ke server unduhan gagal dibuat. Periksa koneksi "
+                    + "internet dan pastikan tanggal/jam perangkat benar, lalu coba lagi.";
+            }
+        }
+        String m = e == null ? null : e.getMessage();
+        if (m != null) {
+            if (m.startsWith("ruang penyimpanan kurang")) {
+                return "Ruang penyimpanan hampir habis — pemasangan AI butuh ruang "
+                    + "kosong tambahan. Hapus sebagian berkas atau aplikasi yang tidak "
+                    + "terpakai, lalu coba lagi.";
+            }
+            if (m.contains("SHA-256") || m.contains("CRC32")
+                    || m.contains("ukuran tidak cocok") || m.contains("ukuran bun")) {
+                return "Berkas unduhan rusak atau tidak cocok dengan verifikasi "
+                    + "keamanan, jadi dibuang. Ketuk Coba lagi untuk mengunduh ulang "
+                    + "dari bersih.";
+            }
+            if (m.startsWith("HTTP ")) {
+                return "Server unduhan sedang bermasalah (" + m + "). Ini biasanya "
+                    + "sementara — coba lagi beberapa menit lagi.";
+            }
+            if (m.contains("dibatalkan")) {
+                return "Pemasangan AI dibatalkan.";
+            }
+            if (m.contains("tidak ditemukan") || m.contains("tidak ada di arsip")) {
+                return "Komponen AI tidak lengkap di perangkat ini. Coba lagi; bila "
+                    + "tetap gagal, pasang ulang aplikasi dari rilis resmi.";
+            }
+        }
+        return "Terjadi gangguan saat menyiapkan AI. Periksa koneksi internet, "
+            + "lalu ketuk Coba lagi.";
+    }
+
+    /** Petakan hasil gagal {@link #tungguSiap} (teks internal + cuplikan log
+     *  proot/bun) menjadi pesan ramah. Cuplikan log hanya untuk log, bukan UI. */
+    private static String pesanSiapRamah(String mentah) {
+        if (mentah != null && mentah.contains("dibatalkan")) {
+            return "Pemasangan AI dibatalkan.";
+        }
+        if (mentah != null && mentah.startsWith("timeout")) {
+            return "Mesin AI terlalu lama menyala. Ketuk Coba lagi; bila berulang, "
+                + "tutup dan buka kembali aplikasi.";
+        }
+        return "Mesin AI gagal menyala di perangkat ini. Ketuk Coba lagi; bila tetap "
+            + "gagal, tutup dan buka kembali aplikasi.";
     }
 
     // =========================================================
@@ -242,6 +328,18 @@ public final class MesinAi {
     // =========================================================
 
     private static void jalankan(Context ctx) throws Exception {
+        // Proses lama yang masih hidup tetapi tidak merespons (mis. macet sampai
+        // tungguSiap timeout) terus memegang port 20129. Bun baru pasti gagal
+        // mengikat port itu, keluar, dan semua percobaan berikutnya ikut gagal
+        // sampai aplikasi dimatikan paksa. Matikan proses lama lebih dulu.
+        if (proses != null) {
+            try {
+                proses.destroy();
+                proses.waitFor(2, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (Exception ignored) { }
+            proses = null;
+        }
+
         File root = dirAi(ctx);
         File rootfs = new File(root, "rootfs");
         File bridge = new File(root, "bridge");

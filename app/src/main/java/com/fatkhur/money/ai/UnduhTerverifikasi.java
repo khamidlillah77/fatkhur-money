@@ -22,6 +22,11 @@ import java.security.MessageDigest;
  *    nol. Bila berkas parsial ternyata lebih besar dari yang dipatok, ia dibuang.
  *  - Hash dihitung setelah unduhan selesai; berkas yang tidak cocok dihapus
  *    sebelum ekstraksi, sehingga ekstraktor hanya pernah melihat data terverifikasi.
+ *  - Percobaan ulang diberi JEDA menaik (2/5/10 detik). Tanpa jeda, gangguan
+ *    jaringan sesaat — khususnya kegagalan resolusi DNS seperti
+ *    UnknownHostException "github.com" yang pernah menggagalkan pemasangan
+ *    bun — menghabiskan semua percobaan dalam sekejap dan menjadi kegagalan
+ *    permanen, padahal jaringan pulih beberapa detik kemudian.
  */
 public final class UnduhTerverifikasi {
 
@@ -31,7 +36,7 @@ public final class UnduhTerverifikasi {
 
     private static final int TIMEOUT_SAMBUNG = 20_000;
     private static final int TIMEOUT_BACA = 60_000;
-    private static final int PERCOBAAN_MAKS = 3;
+    private static final int PERCOBAAN_MAKS = 4;
 
     private UnduhTerverifikasi() { }
 
@@ -49,6 +54,7 @@ public final class UnduhTerverifikasi {
 
         IOException terakhir = null;
         for (int i = 1; i <= PERCOBAAN_MAKS; i++) {
+            if (i > 1 && !tidurJeda(i)) throw new IOException("dibatalkan");
             try {
                 unduhSekali(uri, ukuran, tujuan, cb);
                 long dapat = tujuan.length();
@@ -67,6 +73,24 @@ public final class UnduhTerverifikasi {
             }
         }
         throw terakhir == null ? new IOException("unduhan gagal") : terakhir;
+    }
+
+    /** Jeda sebelum percobaan ke-n: ke-2 = 2 dtk, ke-3 = 5 dtk, ke-4 = 10 dtk.
+     *  Tidur dalam irisan pendek agar pembatalan tetap responsif.
+     *  @return false bila dibatalkan di tengah jeda. */
+    private static boolean tidurJeda(int percobaan) {
+        long[] jeda = {0L, 0L, 2_000L, 5_000L, 10_000L};
+        long ms = percobaan < jeda.length ? jeda[percobaan] : 10_000L;
+        long akhir = System.currentTimeMillis() + ms;
+        while (System.currentTimeMillis() < akhir) {
+            if (MesinAi.dihentikan()) return false;
+            try {
+                Thread.sleep(200L);
+            } catch (InterruptedException e) {
+                return false;
+            }
+        }
+        return !MesinAi.dihentikan();
     }
 
     private static void unduhSekali(URI uri, long ukuran, File tujuan, Progres cb)

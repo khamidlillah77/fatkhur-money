@@ -1,6 +1,7 @@
 package com.fatkhur.money;
 
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
@@ -105,6 +106,17 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
+        // Pengguna pernah memilih "Lanjut tanpa AI": jangan kunci dashboard
+        // lagi pada peluncuran berikutnya. Penyiapan tetap ditawarkan lewat
+        // layar Tanya AI (yang memicu pemasangan sendiri), dan gerbang ini
+        // kembali berlaku normal begitu runtime terpasang.
+        final SharedPreferences spAi = getSharedPreferences("ai", MODE_PRIVATE);
+        if (!com.fatkhur.money.ai.MesinAi.terpasang(this)
+                && spAi.getBoolean("gate_dilewati", false)) {
+            layar.setVisibility(View.GONE);
+            return;
+        }
+
         com.fatkhur.money.ai.MesinAi.mulai(this, new com.fatkhur.money.ai.MesinAi.Status() {
             @Override
             public void onProgres(int persen, String pesan) {
@@ -117,6 +129,7 @@ public class MainActivity extends AppCompatActivity {
             public void onSelesai(boolean sukses, String pesan) {
                 if (isFinishing() || isDestroyed()) return;
                 if (sukses) {
+                    spAi.edit().remove("gate_dilewati").apply();
                     pb.setProgress(100);
                     layar.animate().alpha(0f).setDuration(250).withEndAction(() -> {
                         layar.setVisibility(View.GONE);
@@ -155,7 +168,12 @@ public class MainActivity extends AppCompatActivity {
             });
         });
 
-        findViewById(R.id.btn_lanjutTanpaAi).setOnClickListener(v -> layar.setVisibility(View.GONE));
+        findViewById(R.id.btn_lanjutTanpaAi).setOnClickListener(v -> {
+            // Ingat pilihan ini: peluncuran berikutnya tidak dikunci lagi oleh
+            // gerbang penyiapan (lihat pemeriksaan gate_dilewati di atas).
+            spAi.edit().putBoolean("gate_dilewati", true).apply();
+            layar.setVisibility(View.GONE);
+        });
     }
 
     @Override

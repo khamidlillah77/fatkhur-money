@@ -50,7 +50,6 @@ final class PasangRuntime {
 
     void jalankan() throws Exception {
         File rootfsLama = new File(root, "rootfs");
-        cekRuang(rootfsLama.isDirectory());
 
         File arsipRootfs = new File(ctx.getCacheDir(), AsetRuntime.ROOTFS_NAMA);
         File arsipBun = new File(ctx.getCacheDir(), AsetRuntime.BUN_NAMA);
@@ -58,6 +57,11 @@ final class PasangRuntime {
         File staging = new File(root, "rootfs.baru");
         MesinAi.hapusIsi(staging);
         staging.mkdirs();
+
+        // Ruang diukur SETELAH sisa staging percobaan gagal dibersihkan. Urutan
+        // lama mengukur lebih dulu, sehingga pemasangan ulang bisa ditolak
+        // "ruang kurang" oleh sisa-sisanya sendiri (±250 MB rootfs setengah jadi).
+        cekRuang(rootfsLama.isDirectory());
 
         // 1) rootfs: unduh (0-30), ekstrak (30-62)
         kabar(0, "Mengunduh shell Ubuntu (28 MB)…");
