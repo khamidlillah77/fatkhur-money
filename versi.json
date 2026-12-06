@@ -1,7 +1,1 @@
-{
-  "versiTerbaru": "2.2.17",
-  "versionCode": 26,
-  "urlApk": "https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.17/HartaManager-v2.2.17.apk",
-  "urlRelease": "https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.17",
-  "catatan": "Redesign total tampilan: kartu kaca futuristik, font Plus Jakarta Sans, 62 ikon vektor baru menggantikan emoji, logo baru simbol koin-grafik-panah tanpa tulisan, dashboard Bisnis KPI kaca, widget diperbarui. Fitur, logika, dan database tidak berubah dari 2.2.16."
-}
+{"catatan":"Redesign UI tahap 4: rapikan sisa tampilan agar seragam (dialog form berikon tile, kolom PIN bergaya kaca + ikon kunci, ikon hapus vektor di OCR dan pratinjau struk panel kaca, progress bar widget Rutin & Kustom gradasi). Fitur, logika, dan data tidak berubah.","urlApk":"https://github.com/khamidlillah77/fatkhur-money/releases/download/v2.2.18/HartaManager-v2.2.18.apk","urlRelease":"https://github.com/khamidlillah77/fatkhur-money/releases/tag/v2.2.18","versiTerbaru":"2.2.18","versionCode":27}
