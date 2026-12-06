@@ -44,10 +44,10 @@ public final class ServerAi {
     // =========================================================
 
     /** Alamat dasar server AI pribadi (tanpa garis miring di akhir). */
-    public static final String BASE_URL = "https://GANTI-DENGAN-ALAMAT-SERVER";
+    public static final String BASE_URL = "https://ai.fathin-server.my.id";
 
     /** Token aplikasi untuk header Authorization ke server sendiri. */
-    public static final String APP_TOKEN = "GANTI-DENGAN-TOKEN";
+    public static final String APP_TOKEN = "f0b0bfba47141d98eaf4e58db34093b6103246d92225a3fb87b8c6aa6bbec037";
 
     /** Nama model yang diminta ke server (server yang menentukan rute akhirnya). */
     public static final String MODEL = "auto";
