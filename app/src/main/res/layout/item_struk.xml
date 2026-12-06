@@ -48,7 +48,7 @@
         android:layout_marginStart="6dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="Hapus item"
-        android:src="@android:drawable/ic_menu_delete"
+        android:src="@drawable/ic_hapus"
         app:tint="@color/expense"
         xmlns:app="http://schemas.android.com/apk/res-auto" />
 </LinearLayout>

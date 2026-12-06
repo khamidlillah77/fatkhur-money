@@ -59,6 +59,7 @@
     <ProgressBar
         android:id="@+id/w_rutin_bar"
         style="?android:attr/progressBarStyleHorizontal"
+        android:progressDrawable="@drawable/pb_gradasi"
         android:layout_width="match_parent"
         android:layout_height="8dp"
         android:layout_marginTop="6dp" />

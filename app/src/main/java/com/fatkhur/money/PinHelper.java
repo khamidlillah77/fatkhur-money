@@ -46,6 +46,17 @@ public final class PinHelper {
         }
     }
 
+    /** Gaya kolom isian PIN mengikuti bahasa kaca redesign (tampilan saja). */
+    private static void gayaKolomPin(EditText et, boolean tengah) {
+        et.setBackgroundResource(R.drawable.bg_kartu);
+        int pad = (int) (16 * et.getResources().getDisplayMetrics().density + 0.5f);
+        et.setPadding(pad, pad, pad, pad);
+        et.setTextColor(et.getResources().getColor(R.color.on_surface, null));
+        et.setHintTextColor(et.getResources().getColor(R.color.muted, null));
+        et.setTextSize(18);
+        if (tengah) et.setGravity(android.view.Gravity.CENTER);
+    }
+
     /** Dialog atur/hapus PIN (dipanggil dari halaman Lainnya). */
     public static void dialogPin(Context ctx) {
         if (adaPin(ctx)) {
@@ -63,6 +74,7 @@ public final class PinHelper {
         EditText et = new EditText(ctx);
         et.setHint("PIN 4-8 angka");
         et.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        gayaKolomPin(et, false);
         new AlertDialog.Builder(ctx)
             .setTitle("Atur PIN")
             .setView(et)
@@ -88,7 +100,9 @@ public final class PinHelper {
         EditText et = new EditText(activity);
         et.setHint("Masukkan PIN");
         et.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        gayaKolomPin(et, true);
         AlertDialog d = new AlertDialog.Builder(activity)
+            .setIcon(R.drawable.ic_kunci)
             .setTitle("Harta Manager Terkunci")
             .setView(et)
             .setCancelable(false)
