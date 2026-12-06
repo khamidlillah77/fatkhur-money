@@ -33,8 +33,9 @@ import java.util.Locale;
  * (protokol aksi AksiAi → kartu konfirmasi) tidak berubah sama sekali.
  *
  * Mengganti alamat server/token final CUKUP mengubah konstanta di kelas
- * ini saja. Selama {@link #BASE_URL} masih placeholder, jalur server
- * dilewati dan aplikasi murni memakai jalur bridge OpenCode lama.
+ * ini saja. Sejak v2.2.24 kelas ini adalah SATU-SATUNYA jalur AI aplikasi
+ * (bridge lokal Bun/proot/OpenCode sudah dibuang; lihat ARSIP-BRIDGE.md
+ * di branch arsip-bridge-opencode).
  */
 public final class ServerAi {
 
@@ -141,12 +142,17 @@ public final class ServerAi {
      * server, atau sebab koneksi) — token tidak pernah masuk pesan/log.
      */
     public static Hasil tanya(JSONArray pesan) {
+        return tanya(pesan, 800);
+    }
+
+    /** Varian dengan batas token jawaban sendiri (mis. OCR butuh lebih panjang). */
+    public static Hasil tanya(JSONArray pesan, int maksToken) {
         Hasil h = new Hasil();
         try {
             JSONObject body = new JSONObject();
             body.put("model", MODEL);
             body.put("messages", pesan);
-            body.put("max_tokens", 800);
+            body.put("max_tokens", maksToken);
             HasilHttp hh = postHasil(BASE_URL + "/v1/chat/completions", body.toString());
             if (hh.galatKoneksi != null) {
                 h.koneksi = true;

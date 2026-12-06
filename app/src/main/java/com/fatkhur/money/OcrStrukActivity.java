@@ -51,7 +51,6 @@ public class OcrStrukActivity extends AppCompatActivity {
 
     private ImageView ivStruk;
     private ProgressBar progress;
-    private Bitmap bitmapTerakhir;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -116,7 +115,6 @@ public class OcrStrukActivity extends AppCompatActivity {
                 return;
             }
             ivStruk.setImageBitmap(bmp);
-            bitmapTerakhir = bmp;
             recognizer.process(InputImage.fromBitmap(bmp, 0))
                 .addOnSuccessListener(text -> {
                     progress.setVisibility(View.GONE);
@@ -139,58 +137,54 @@ public class OcrStrukActivity extends AppCompatActivity {
         }
     }
 
-    /** Coba parse via AI lokal (akurat); gagal → parser lokal. */
+    /**
+     * Coba parse via Server AI (teks ML Kit disusun server menjadi item);
+     * server tidak terjangkau/gagal → mode catatan → parser lokal.
+     */
     private void parseDenganAi(List<String> baris) {
         progress.setVisibility(View.VISIBLE);
-        // Pastikan mesin AI benar-benar menyala sebelum meminta parsing struk.
-        com.fatkhur.money.ai.MesinAi.mulai(this, new com.fatkhur.money.ai.MesinAi.Status() {
-            @Override public void onProgres(int persen, String pesan) { }
-
-            @Override public void onSelesai(boolean sukses, String pesan) {
-                TanyaAiActivity.strukturkanStruk(bitmapTerakhir, baris, hasil -> {
-                    progress.setVisibility(View.GONE);
-                    if (hasil != null && !hasil.isEmpty()) {
-                        items.clear();
-                        for (TanyaAiActivity.ParserStrukHasil h : hasil) {
-                            if (h.harga > 0 && h.nama != null && h.nama.length() >= 2) {
-                                items.add(new ParserStruk.Item(h.nama, h.harga, ""));
-                            }
-                        }
-                        adapter.notifyDataSetChanged();
-                        isiTotalOtomatis();
-                        return;
+        TanyaAiActivity.strukturkanStruk(this, baris, hasil -> {
+            progress.setVisibility(View.GONE);
+            if (hasil != null && !hasil.isEmpty()) {
+                items.clear();
+                for (TanyaAiActivity.ParserStrukHasil h : hasil) {
+                    if (h.harga > 0 && h.nama != null && h.nama.length() >= 2) {
+                        items.add(new ParserStruk.Item(h.nama, h.harga, ""));
                     }
-                    // Bukan struk cetak? Coba mode catatan tulisan tangan
-                    // (daftar belanja tangan) sebelum menyerah ke parser lokal.
-                    progress.setVisibility(View.VISIBLE);
-                    TanyaAiActivity.strukturkanCatatan(bitmapTerakhir, baris, hasilCatatan -> {
-                        progress.setVisibility(View.GONE);
-                        if (hasilCatatan != null && !hasilCatatan.isEmpty()) {
-                            items.clear();
-                            for (TanyaAiActivity.ParserStrukHasil h : hasilCatatan) {
-                                if (h.nama != null && h.nama.length() >= 2) {
-                                    items.add(new ParserStruk.Item(h.nama, Math.max(0, h.harga), ""));
-                                }
-                            }
-                            adapter.notifyDataSetChanged();
-                            isiTotalOtomatis();
-                            Toast.makeText(OcrStrukActivity.this,
-                                "Catatan terbaca — periksa item & isi totalnya sebelum simpan.",
-                                Toast.LENGTH_LONG).show();
-                            return;
-                        }
-                        // fallback terakhir: parser lokal
-                        items.clear();
-                        items.addAll(ParserStruk.parse(baris));
-                        adapter.notifyDataSetChanged();
-                        isiTotalOtomatis();
-                        if (items.isEmpty()) {
-                            Toast.makeText(OcrStrukActivity.this,
-                                "Tidak ada item terdeteksi. Cek kualitas foto.", Toast.LENGTH_LONG).show();
-                        }
-                    });
-                });
+                }
+                adapter.notifyDataSetChanged();
+                isiTotalOtomatis();
+                return;
             }
+            // Bukan struk cetak? Coba mode catatan tulisan tangan
+            // (daftar belanja tangan) sebelum menyerah ke parser lokal.
+            progress.setVisibility(View.VISIBLE);
+            TanyaAiActivity.strukturkanCatatan(this, baris, hasilCatatan -> {
+                progress.setVisibility(View.GONE);
+                if (hasilCatatan != null && !hasilCatatan.isEmpty()) {
+                    items.clear();
+                    for (TanyaAiActivity.ParserStrukHasil h : hasilCatatan) {
+                        if (h.nama != null && h.nama.length() >= 2) {
+                            items.add(new ParserStruk.Item(h.nama, Math.max(0, h.harga), ""));
+                        }
+                    }
+                    adapter.notifyDataSetChanged();
+                    isiTotalOtomatis();
+                    Toast.makeText(OcrStrukActivity.this,
+                        "Catatan terbaca — periksa item & isi totalnya sebelum simpan.",
+                        Toast.LENGTH_LONG).show();
+                    return;
+                }
+                // fallback terakhir: parser lokal
+                items.clear();
+                items.addAll(ParserStruk.parse(baris));
+                adapter.notifyDataSetChanged();
+                isiTotalOtomatis();
+                if (items.isEmpty()) {
+                    Toast.makeText(OcrStrukActivity.this,
+                        "Tidak ada item terdeteksi. Cek kualitas foto.", Toast.LENGTH_LONG).show();
+                }
+            });
         });
     }
 

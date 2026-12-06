@@ -1,12 +1,8 @@
 package com.fatkhur.money;
 
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
-import android.view.View;
-import android.widget.ProgressBar;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -91,91 +87,6 @@ public class MainActivity extends AppCompatActivity {
         com.fatkhur.money.view.FabDraggable.pasang(findViewById(R.id.fab_chat));
 
         UpdateChecker.cek(this);
-
-        siapkanMesinAi();
-    }
-
-    /** Dashboard disembunyikan sampai mesin AI benar-benar siap. */
-    private void siapkanMesinAi() {
-        View layar = findViewById(R.id.layar_siap);
-        TextView status = findViewById(R.id.tv_siap_status);
-        ProgressBar pb = findViewById(R.id.pb_siap);
-        View aksi = findViewById(R.id.aksi_siap);
-
-        // Bila sudah siap (mis. rotasi layar), langsung buka
-        if (com.fatkhur.money.ai.MesinAi.berjalan()) {
-            layar.setVisibility(View.GONE);
-            return;
-        }
-
-        // Pengguna pernah memilih "Lanjut tanpa AI": jangan kunci dashboard
-        // lagi pada peluncuran berikutnya. Penyiapan tetap ditawarkan lewat
-        // layar Tanya AI (yang memicu pemasangan sendiri), dan gerbang ini
-        // kembali berlaku normal begitu runtime terpasang.
-        final SharedPreferences spAi = getSharedPreferences("ai", MODE_PRIVATE);
-        if (!com.fatkhur.money.ai.MesinAi.terpasang(this)
-                && spAi.getBoolean("gate_dilewati", false)) {
-            layar.setVisibility(View.GONE);
-            return;
-        }
-
-        com.fatkhur.money.ai.MesinAi.mulai(this, new com.fatkhur.money.ai.MesinAi.Status() {
-            @Override
-            public void onProgres(int persen, String pesan) {
-                if (isFinishing() || isDestroyed()) return;
-                pb.setProgress(persen);
-                status.setText(pesan);
-            }
-
-            @Override
-            public void onSelesai(boolean sukses, String pesan) {
-                if (isFinishing() || isDestroyed()) return;
-                if (sukses) {
-                    spAi.edit().remove("gate_dilewati").apply();
-                    pb.setProgress(100);
-                    layar.animate().alpha(0f).setDuration(250).withEndAction(() -> {
-                        layar.setVisibility(View.GONE);
-                        layar.setAlpha(1f);
-                    }).start();
-                } else {
-                    status.setText(pesan + "\n\nAplikasi tetap bisa dipakai tanpa AI.");
-                    aksi.setVisibility(View.VISIBLE);
-                }
-            }
-        });
-
-        findViewById(R.id.btn_cobaLagi).setOnClickListener(v -> {
-            aksi.setVisibility(View.GONE);
-            pb.setProgress(0);
-            status.setText("Mencoba lagi…");
-            com.fatkhur.money.ai.MesinAi.mulai(this, new com.fatkhur.money.ai.MesinAi.Status() {
-                @Override
-                public void onProgres(int persen, String pesan) {
-                    if (isFinishing() || isDestroyed()) return;
-                    pb.setProgress(persen);
-                    status.setText(pesan);
-                }
-
-                @Override
-                public void onSelesai(boolean sukses, String pesan) {
-                    if (isFinishing() || isDestroyed()) return;
-                    if (sukses) {
-                        pb.setProgress(100);
-                        layar.setVisibility(View.GONE);
-                    } else {
-                        status.setText(pesan);
-                        aksi.setVisibility(View.VISIBLE);
-                    }
-                }
-            });
-        });
-
-        findViewById(R.id.btn_lanjutTanpaAi).setOnClickListener(v -> {
-            // Ingat pilihan ini: peluncuran berikutnya tidak dikunci lagi oleh
-            // gerbang penyiapan (lihat pemeriksaan gate_dilewati di atas).
-            spAi.edit().putBoolean("gate_dilewati", true).apply();
-            layar.setVisibility(View.GONE);
-        });
     }
 
     @Override

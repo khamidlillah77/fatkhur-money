@@ -1,9 +1,9 @@
 package com.fatkhur.money;
 
-import android.graphics.Bitmap;
+import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import android.text.TextUtils;
-import android.util.Base64;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -19,21 +19,10 @@ import androidx.recyclerview.widget.RecyclerView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.io.BufferedReader;
-import java.io.ByteArrayOutputStream;
-import java.io.InputStreamReader;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-
-import android.content.Intent;
-import android.content.SharedPreferences;
 
 import com.fatkhur.money.ai.ServerAi;
 import com.fatkhur.money.asisten.AksiAi;
@@ -42,22 +31,21 @@ import com.fatkhur.money.asisten.ParserCepat;
 import com.fatkhur.money.asisten.SimulasiCicilan;
 
 /**
- * Tanya AI Keuangan — memakai server AI lokal (bridge di 127.0.0.1:20129).
+ * Tanya AI Keuangan — SATU-SATUNYA jalur AI adalah Server AI pribadi
+ * pengguna (lihat {@link ServerAi}). Bridge lokal Bun/proot/OpenCode
+ * sudah dibuang di v2.2.24 (diarsipkan di branch arsip-bridge-opencode,
+ * berkas ARSIP-BRIDGE.md).
  *
  * Fitur:
  *  - Ringkasan data keuangan pengguna otomatis disuntik ke setiap pertanyaan.
- *  - Pilih model: manual (ketuk chip) atau otomatis (acak dari model yang bisa
- *    diakses). Bila model gagal, otomatis dicoba model lain (fallback).
- *  - Struk: gambar dikirim ke model (vision) dengan fallback ke model lain,
- *    lalu ke parser lokal bila semua gagal.
+ *  - Jawaban bisa memuat usulan aksi terstruktur → kartu konfirmasi (AksiAi).
+ *  - Struk/catatan: teks ML Kit disusun Server AI menjadi item; parser
+ *    lokal adalah penolong bila server tidak terjangkau.
+ *  - Briefing, Simulasi Cicilan, dan Parser Cepat murni lokal (tanpa AI).
  */
 public class TanyaAiActivity extends AppCompatActivity {
 
     public static final String EXTRA_BISNIS = "bisnis";
-
-    private static final String BASE = "http://127.0.0.1:20129/v1";
-    private static final String PREF = "tanya_ai";
-    private static final int MAKS_COBA = 5;
 
     private static final String SISTEM = "Kamu asisten keuangan pribadi di aplikasi Harta Manager. "
         + "Jawab SINGKAT, praktis, dan dalam Bahasa Indonesia. Fokus pada saran keuangan: nabung, budget, "
@@ -72,11 +60,7 @@ public class TanyaAiActivity extends AppCompatActivity {
         + "Jawab berdasarkan DATA BISNIS di bawah. Sebut angka konkret bila relevan, jangan mengarang angka, "
         + "dan jangan mencampur angka pribadi dengan angka bisnis.";
 
-    private ModelAdapter modelAdapter;
     private ChatAdapter chatAdapter;
-    private String modelDipilih;
-    private boolean manual; // true = pengguna memilih model sendiri
-    private final List<String> modelsTersedia = new ArrayList<>();
     private final List<ChatAdapter.Pesan> riwayat = new ArrayList<>();
     private final ExecutorService eksekutor = Executors.newSingleThreadExecutor();
     private boolean bisnis;
@@ -87,11 +71,6 @@ public class TanyaAiActivity extends AppCompatActivity {
         setContentView(R.layout.activity_tanya_ai);
         bisnis = getIntent().getBooleanExtra(EXTRA_BISNIS, false);
 
-        modelAdapter = new ModelAdapter();
-        RecyclerView rvModel = findViewById(R.id.rv_model);
-        rvModel.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
-        rvModel.setAdapter(modelAdapter);
-
         chatAdapter = new ChatAdapter();
         RecyclerView rvChat = findViewById(R.id.rv_chat);
         LinearLayoutManager lm = new LinearLayoutManager(this);
@@ -99,32 +78,12 @@ public class TanyaAiActivity extends AppCompatActivity {
         rvChat.setLayoutManager(lm);
         rvChat.setAdapter(chatAdapter);
 
-        SharedPreferences p = getSharedPreferences(PREF, MODE_PRIVATE);
-        modelDipilih = p.getString("model", null);
-        manual = p.getBoolean("manual", false);
+        ((TextView) findViewById(R.id.tv_status_model)).setText("Server AI");
 
-        findViewById(R.id.btn_refresh_model).setOnClickListener(v -> muatModel());
         findViewById(R.id.btn_kirim).setOnClickListener(v -> kirim());
         findViewById(R.id.btn_batal).setOnClickListener(v -> finish());
         findViewById(R.id.chip_briefing).setOnClickListener(v -> tampilkanBriefing());
         findViewById(R.id.chip_simulasi).setOnClickListener(v -> tampilkanSimulasi());
-
-        if (!com.fatkhur.money.ai.MesinAi.berjalan()) {
-            TextView st = findViewById(R.id.tv_status_model);
-            st.setText("Menyiapkan AI…");
-            com.fatkhur.money.ai.MesinAi.mulai(this, new com.fatkhur.money.ai.MesinAi.Status() {
-                @Override
-                public void onProgres(int persen, String pesan) {
-                    if (!isFinishing()) st.setText(pesan);
-                }
-
-                @Override
-                public void onSelesai(boolean sukses, String pesan) {
-                    muatModel();
-                }
-            });
-        }
-        muatModel();
 
         segarkanLabelKuota();
 
@@ -143,11 +102,7 @@ public class TanyaAiActivity extends AppCompatActivity {
         segarkanLabelKuota();
     }
 
-    /**
-     * Label kecil sisa kuota jalur server di header. Hanya tampil bila
-     * server AI sudah dikonfigurasi — selama alamatnya masih placeholder,
-     * jalur server tidak relevan.
-     */
+    /** Label kecil sisa kuota jalur server di header. */
     private void segarkanLabelKuota() {
         TextView tv = findViewById(R.id.tv_kuota_langsung);
         if (tv == null) return;
@@ -159,54 +114,7 @@ public class TanyaAiActivity extends AppCompatActivity {
         }
     }
 
-    private void muatModel() {
-        TextView status = findViewById(R.id.tv_status_model);
-        status.setText("Memuat daftar model…");
-        eksekutor.execute(() -> {
-            List<String> models = daftarModel();
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                if (models.isEmpty()) {
-                    status.setText("Tidak ada model. Ketuk ikon muat ulang untuk coba lagi.");
-                    return;
-                }
-                modelsTersedia.clear();
-                modelsTersedia.addAll(models);
-                modelAdapter.submit(models);
-                if (manual && modelDipilih != null && models.contains(modelDipilih)) {
-                    modelAdapter.setTerpilih(modelDipilih);
-                    status.setText("Model: " + modelDipilih + " (manual)");
-                } else {
-                    manual = false;
-                    pilihModel(models.get(new java.util.Random().nextInt(models.size())), false);
-                }
-            });
-        });
-    }
-
-    private void pilihModel(String model, boolean manualBaru) {
-        manual = manualBaru;
-        modelDipilih = model;
-        modelAdapter.setTerpilih(model);
-        getSharedPreferences(PREF, MODE_PRIVATE).edit()
-            .putString("model", model).putBoolean("manual", manualBaru).apply();
-        TextView status = findViewById(R.id.tv_status_model);
-        status.setText("Model: " + model + (manualBaru ? " (manual)" : " (otomatis)"));
-    }
-
-    /** Urutan kandidat model: manual dulu (bila ada), sisanya diacak. */
-    private List<String> urutanKandidat() {
-        List<String> all = new ArrayList<>(modelsTersedia);
-        if (all.isEmpty() && modelDipilih != null) all.add(modelDipilih);
-        Collections.shuffle(all);
-        if (manual && modelDipilih != null && all.remove(modelDipilih)) {
-            all.add(0, modelDipilih);
-        }
-        if (all.size() > MAKS_COBA) all = new ArrayList<>(all.subList(0, MAKS_COBA));
-        return all;
-    }
-
-    /** Chip Briefing: hitung lokal deterministik, tanpa memanggil model. */
+    /** Chip Briefing: hitung lokal deterministik, tanpa memanggil AI. */
     private void tampilkanBriefing() {
         eksekutor.execute(() -> {
             final String teks = BriefingHarian.teks(this);
@@ -220,7 +128,7 @@ public class TanyaAiActivity extends AppCompatActivity {
         });
     }
 
-    /** Chip Simulasi Cicilan: hitungan lokal deterministik, tanpa memanggil model. */
+    /** Chip Simulasi Cicilan: hitungan lokal deterministik, tanpa memanggil AI. */
     private void tampilkanSimulasi() {
         eksekutor.execute(() -> {
             final String teks = SimulasiCicilan.teks(this);
@@ -281,11 +189,8 @@ public class TanyaAiActivity extends AppCompatActivity {
             }
         }
 
-        // Jalur server AI bisa menjawab walau daftar model bridge belum
-        // termuat — jangan blokir pengiriman hanya karena itu.
-        boolean langsungSiap = ServerAi.siap() && ServerAi.sisaKuota(this) > 0;
-        if (!langsungSiap && modelsTersedia.isEmpty() && modelDipilih == null) {
-            Toast.makeText(this, "Model belum siap", Toast.LENGTH_SHORT).show();
+        if (!ServerAi.siap()) {
+            Toast.makeText(this, "Server AI belum dikonfigurasi", Toast.LENGTH_SHORT).show();
             return;
         }
         et.setText("");
@@ -297,51 +202,30 @@ public class TanyaAiActivity extends AppCompatActivity {
         final List<ChatAdapter.Pesan> snapshot = new ArrayList<>(riwayat);
         eksekutor.execute(() -> {
             JSONArray pesan = susunPesan(snapshot);
-            String dipakai = null;
             String jawab = null;
-            String galatTerakhir = null;
-            boolean dariServer = false;
-
-            // Kuota jalur server habis → beri tahu sekali sehari di chat,
-            // lalu lanjut ke jalur bridge seperti biasa.
+            String galat = null;
+            boolean kuotaHabis = ServerAi.sisaKuota(this) <= 0;
             boolean beriTahuKuota = false;
-            if (ServerAi.siap() && ServerAi.sisaKuota(this) <= 0
-                    && ServerAi.perluBeriTahuHabis(this)) {
-                ServerAi.tandaiBeriTahuHabis(this);
-                beriTahuKuota = true;
-            }
-
-            // 1) Jalur server AI pribadi (proxy di server pengguna; kunci
-            //    penyedia ada di server, aplikasi tidak menyimpan apa pun).
-            //    Responsnya melewati pemrosesan yang sama persis dengan jalur
-            //    bridge di bawah (AksiAi.parse dsb. di thread UI).
-            if (ServerAi.siap() && ServerAi.sisaKuota(this) > 0) {
+            if (kuotaHabis) {
+                // Kuota jalur server habis → beri tahu sekali sehari di chat;
+                // pertanyaan TIDAK dikirim ke server.
+                if (ServerAi.perluBeriTahuHabis(this)) {
+                    ServerAi.tandaiBeriTahuHabis(this);
+                    beriTahuKuota = true;
+                }
+            } else {
                 ServerAi.Hasil hs = ServerAi.tanya(pesan);
                 if (hs.jawab != null && !hs.jawab.isEmpty()) {
                     jawab = hs.jawab;
-                    dariServer = true;
                     // Hanya jawaban berhasil yang mengurangi kuota.
                     ServerAi.catatBerhasil(this);
                 } else {
-                    galatTerakhir = hs.galat;
+                    galat = hs.galat;
                 }
             }
-
-            // 2) Jalur bridge OpenCode lama, tidak berubah.
-            if (jawab == null) {
-                for (String m : urutanKandidat()) {
-                    String j = chat(m, pesan);
-                    if (j != null && !j.isEmpty()) {
-                        dipakai = m;
-                        jawab = j;
-                        break;
-                    }
-                }
-            }
-            final String fDipakai = dipakai;
             final String fJawab = jawab;
-            final String fGalat = galatTerakhir;
-            final boolean fDariServer = dariServer;
+            final String fGalat = galat;
+            final boolean fKuotaHabis = kuotaHabis;
             final boolean fBeriTahuKuota = beriTahuKuota;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
@@ -349,28 +233,29 @@ public class TanyaAiActivity extends AppCompatActivity {
                 if (fBeriTahuKuota) {
                     riwayat.add(new ChatAdapter.Pesan("ai",
                         "Kuota AI server hari ini sudah habis (maks "
-                            + ServerAi.KUOTA_HARIAN + "). Sementara memakai jalur AI bawaan aplikasi ya."));
+                            + ServerAi.KUOTA_HARIAN + " jawaban). Pertanyaanmu tidak dikirim ke server."));
                 }
                 if (fJawab == null) {
                     // Cadangan lokal: pola "nama nominal" tetap bisa jadi draf
-                    // kartu konfirmasi walau AI tidak bisa dihubungi.
+                    // kartu konfirmasi walau server tidak bisa dihubungi.
                     List<AksiAi.Usulan> cadangan = ParserCepat.tampakSepertiPertanyaan(tanya)
                         ? new ArrayList<>() : ParserCepat.parse(tanya);
                     if (!cadangan.isEmpty()) {
                         riwayat.add(new ChatAdapter.Pesan("ai",
-                            "AI sedang tidak bisa dihubungi, tapi kubuatkan draf dari pola teksmu. Periksa lalu ketuk Simpan ya."));
+                            "Server AI sedang tidak bisa dihubungi, tapi kubuatkan draf dari pola teksmu. Periksa lalu ketuk Simpan ya."));
                         tambahKartuAksi(cadangan);
-                    } else if (fGalat != null) {
-                        // Jalur server sempat dicoba dan server memberi sebab
-                        // yang jelas — tampilkan itu, bukan pesan umum.
+                    } else if (fKuotaHabis) {
                         riwayat.add(new ChatAdapter.Pesan("ai",
-                            "Gagal menjawab. " + fGalat
-                                + " Jalur AI bawaan juga belum berhasil — coba lagi nanti, "
-                                + "atau ketuk ikon muat ulang untuk memuat ulang model."));
+                            "Kuota AI server hari ini sudah habis. Coba lagi besok ya — untuk mencatat "
+                                + "transaksi cepat, tulis saja polanya, mis. \"jajan 35rb, parkir 5rb\"."));
                         segarkanChat();
                     } else {
+                        // Server memberi sebab yang jelas — tampilkan itu apa
+                        // adanya, tanpa fallback lokal (sudah tidak ada).
                         riwayat.add(new ChatAdapter.Pesan("ai",
-                            "Gagal menjawab. Coba lagi, atau ketuk ikon muat ulang untuk memuat ulang model."));
+                            "Gagal menjawab. " + (fGalat != null ? fGalat
+                                : "Server AI tidak bisa dihubungi.")
+                                + " Periksa koneksi internet, lalu coba lagi."));
                         segarkanChat();
                     }
                 } else {
@@ -382,27 +267,18 @@ public class TanyaAiActivity extends AppCompatActivity {
                         teksTampil = "Siap — ini usulannya. Periksa rinciannya, lalu ketuk Simpan bila sudah benar.";
                     }
                     riwayat.add(new ChatAdapter.Pesan("ai", teksTampil));
-                    if (fDariServer) {
-                        // Jawaban dari server AI: chip model bridge tidak ikut
-                        // berubah; header menyebut sumbernya.
-                        TextView st = findViewById(R.id.tv_status_model);
-                        st.setText("Dijawab: Server AI");
-                        segarkanLabelKuota();
-                    } else if (fDipakai != null) {
-                        modelAdapter.setTerpilih(fDipakai);
-                        if (!manual) modelDipilih = fDipakai;
-                        TextView st = findViewById(R.id.tv_status_model);
-                        st.setText("Dijawab: " + fDipakai + (manual ? " (manual)" : " (otomatis)"));
-                    }
+                    TextView st = findViewById(R.id.tv_status_model);
+                    st.setText("Dijawab: Server AI");
+                    segarkanLabelKuota();
                     if (!hp.aksi.isEmpty()) {
                         rapikanUsulan(hp.aksi);
                         for (AksiAi.Usulan u : hp.aksi) {
                             riwayat.add(new ChatAdapter.Pesan(u));
                         }
                     }
+                    chatAdapter.submit(riwayat);
+                    ((RecyclerView) findViewById(R.id.rv_chat)).scrollToPosition(riwayat.size() - 1);
                 }
-                chatAdapter.submit(riwayat);
-                ((RecyclerView) findViewById(R.id.rv_chat)).scrollToPosition(riwayat.size() - 1);
             });
         });
     }
@@ -440,66 +316,42 @@ public class TanyaAiActivity extends AppCompatActivity {
         return pesan;
     }
 
-    private String chat(String model, JSONArray pesan) {
-        try {
-            JSONObject body = new JSONObject();
-            body.put("model", model);
-            body.put("messages", pesan);
-            body.put("max_tokens", 800);
-            String hasil = post(BASE + "/chat/completions", body.toString(), 120000);
-            if (hasil == null) return null;
-            JSONObject res = new JSONObject(hasil);
-            String content = res.getJSONArray("choices").getJSONObject(0)
-                .getJSONObject("message").optString("content", "");
-            return content == null || content.trim().isEmpty() ? null : content.trim();
-        } catch (Exception e) {
-            return null;
-        }
-    }
+    // ===== OCR struk/catatan via Server AI (static) =====
+    //
+    // PERUBAHAN PENDEKATAN (v2.2.24): dulu langkah ini mengirim GAMBAR
+    // (vision, data URL JPEG) + teks ML Kit ke model bridge lokal. Server
+    // AI hanya menerima teks, jadi masukannya sekarang MURNI teks hasil
+    // ML Kit — gambar tidak lagi dikirim. Prompt disesuaikan: model
+    // menyusun item dari teks OCR, bukan membaca gambar.
 
-    // ===== OCR struk via AI vision (static) =====
+    private static final String PROMPT_STRUK = "Kamu parser struk belanja. Berikut teks struk "
+        + "hasil OCR (ML Kit); susunannya mungkin berantakan dan ada kata yang salah baca — "
+        + "perbaiki dari konteksnya bila jelas. Identifikasi ITEM yang dibeli beserta harganya. "
+        + "Abaikan: header toko, tanggal, jam, nomor telepon, total, kembalian, tunai, metode "
+        + "bayar, pajak, poin. Harga item adalah angka terakhir pada barisnya. "
+        + "Jawab HANYA JSON array tanpa teks lain: [{\"nama\":\"...\",\"harga\":12345}]";
 
-    /** Ambil daftar model dari bridge lokal. Kosong bila gagal. */
-    public static List<String> daftarModel() {
-        List<String> out = new ArrayList<>();
-        HttpURLConnection c = null;
-        try {
-            c = (HttpURLConnection) new URL(BASE + "/models").openConnection();
-            c.setConnectTimeout(5000);
-            c.setReadTimeout(5000);
-            StringBuilder sb = new StringBuilder();
-            try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = r.readLine()) != null) sb.append(line);
-            }
-            JSONArray arr = new JSONObject(sb.toString()).getJSONArray("data");
-            for (int i = 0; i < arr.length(); i++) out.add(arr.getJSONObject(i).getString("id"));
-        } catch (Exception ignored) {
-        } finally {
-            if (c != null) c.disconnect();
-        }
-        return out;
-    }
+    private static final String PROMPT_CATATAN = "Kamu membaca CATATAN BELANJA TULISAN TANGAN "
+        + "yang sudah diubah menjadi teks oleh OCR (ML Kit); mungkin ada kata yang salah baca — "
+        + "perbaiki dari konteksnya bila jelas. Identifikasi tiap barang beserta harganya BILA "
+        + "tertulis (harga boleh 0 bila tidak ada). Abaikan coretan dan tulisan yang bukan nama "
+        + "barang. Jawab HANYA JSON array tanpa teks lain: [{\"nama\":\"...\",\"harga\":0}]";
 
     /**
-     * Kirim gambar struk + teks OCR ke model (vision) dengan fallback ke beberapa
-     * model; balikan JSON array [{nama, harga}]. null bila semua model gagal.
+     * Susun item struk dari baris teks ML Kit lewat Server AI.
+     * Callback menerima null bila server tidak terjangkau, kuota habis,
+     * atau jawaban tidak bisa diurai — pemanggil jatuh ke parser lokal.
      */
-    public static void strukturkanStruk(Bitmap bmp, List<String> baris, interfaceHasil callback) {
+    public static void strukturkanStruk(Context ctx, List<String> baris, interfaceHasil callback) {
+        final Context app = ctx.getApplicationContext();
         eksekutorStatis.execute(() -> {
-            String dataUrl = keDataUrl(bmp);
-            List<String> kandidat = daftarModel();
-            Collections.shuffle(kandidat);
-            if (kandidat.size() > MAKS_COBA) kandidat = new ArrayList<>(kandidat.subList(0, MAKS_COBA));
-            for (String m : kandidat) {
-                List<ParserStrukHasil> out = strukturSatu(m, dataUrl, baris);
-                if (out != null) {
-                    final List<ParserStrukHasil> f = out;
-                    UI_ST.post(() -> callback.onHasil(f));
-                    return;
-                }
+            List<ParserStrukHasil> out = null;
+            if (ServerAi.sisaKuota(app) > 0) {
+                out = strukturViaServer(PROMPT_STRUK, baris, true);
+                if (out != null) ServerAi.catatBerhasil(app);
             }
-            UI_ST.post(() -> callback.onHasil(null));
+            final List<ParserStrukHasil> f = out;
+            UI_ST.post(() -> callback.onHasil(f));
         });
     }
 
@@ -509,123 +361,41 @@ public class TanyaAiActivity extends AppCompatActivity {
      * barang/jumlah. Hasilnya tetap ditinjau pengguna di layar OCR sebelum
      * disimpan — tidak ada yang tersimpan otomatis.
      */
-    public static void strukturkanCatatan(Bitmap bmp, List<String> baris, interfaceHasil callback) {
+    public static void strukturkanCatatan(Context ctx, List<String> baris, interfaceHasil callback) {
+        final Context app = ctx.getApplicationContext();
         eksekutorStatis.execute(() -> {
-            String dataUrl = keDataUrl(bmp);
-            List<String> kandidat = daftarModel();
-            Collections.shuffle(kandidat);
-            if (kandidat.size() > MAKS_COBA) kandidat = new ArrayList<>(kandidat.subList(0, MAKS_COBA));
-            for (String m : kandidat) {
-                List<ParserStrukHasil> out = strukturCatatanSatu(m, dataUrl, baris);
-                if (out != null) {
-                    final List<ParserStrukHasil> f = out;
-                    UI_ST.post(() -> callback.onHasil(f));
-                    return;
-                }
+            List<ParserStrukHasil> out = null;
+            if (ServerAi.sisaKuota(app) > 0) {
+                out = strukturViaServer(PROMPT_CATATAN, baris, false);
+                if (out != null) ServerAi.catatBerhasil(app);
             }
-            UI_ST.post(() -> callback.onHasil(null));
+            final List<ParserStrukHasil> f = out;
+            UI_ST.post(() -> callback.onHasil(f));
         });
     }
 
-    private static List<ParserStrukHasil> strukturCatatanSatu(String model, String dataUrl, List<String> baris) {
+    /** Kirim prompt + baris OCR ke Server AI dan urai JSON array jawabannya. */
+    private static List<ParserStrukHasil> strukturViaServer(String sistem, List<String> baris,
+                                                            boolean hargaWajibPositif) {
         try {
-            JSONObject body = new JSONObject();
-            body.put("model", model);
             JSONArray pesan = new JSONArray();
             JSONObject sys = new JSONObject();
             sys.put("role", "system");
-            sys.put("content", "Kamu membaca foto CATATAN BELANJA TULISAN TANGAN. Identifikasi tiap "
-                + "barang yang ditulis beserta harganya BILA tertulis (harga boleh 0 bila tidak ada). "
-                + "Abaikan coretan dan tulisan yang bukan nama barang. "
-                + "Jawab HANYA JSON array tanpa teks lain: [{\"nama\":\"...\",\"harga\":0}]");
+            sys.put("content", sistem);
             pesan.put(sys);
-
             JSONObject usr = new JSONObject();
             usr.put("role", "user");
-            if (dataUrl != null) {
-                JSONArray content = new JSONArray();
-                JSONObject teks = new JSONObject();
-                teks.put("type", "text");
-                teks.put("text", "Ini foto catatan tulisan tangan. Teks OCR mentah sebagai bantuan:\n"
-                    + new JSONArray(baris).toString());
-                content.put(teks);
-                JSONObject img = new JSONObject();
-                img.put("type", "image_url");
-                JSONObject url = new JSONObject();
-                url.put("url", dataUrl);
-                img.put("image_url", url);
-                content.put(img);
-                usr.put("content", content);
-            } else {
-                usr.put("content", new JSONArray(baris).toString());
+            StringBuilder sb = new StringBuilder();
+            for (String b : baris) {
+                if (sb.length() > 0) sb.append('\n');
+                sb.append(b);
             }
+            usr.put("content", sb.toString());
             pesan.put(usr);
-            body.put("messages", pesan);
-            body.put("max_tokens", 1500);
 
-            String hasil = post(BASE + "/chat/completions", body.toString(), 120000);
-            if (hasil == null) return null;
-            String isi = new JSONObject(hasil).getJSONArray("choices").getJSONObject(0)
-                .getJSONObject("message").optString("content", "");
-            isi = isi.replace("```json", "").replace("```", "").trim();
-            int a = isi.indexOf('[');
-            int b = isi.lastIndexOf(']');
-            if (a < 0 || b <= a) return null;
-            JSONArray arr = new JSONArray(isi.substring(a, b + 1));
-            List<ParserStrukHasil> out = new ArrayList<>();
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject o = arr.getJSONObject(i);
-                String nama = o.optString("nama", "").trim();
-                long harga = Math.max(0, o.optLong("harga", 0));
-                if (nama.length() >= 2) out.add(new ParserStrukHasil(nama, harga));
-            }
-            return out.isEmpty() ? null : out;
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private static List<ParserStrukHasil> strukturSatu(String model, String dataUrl, List<String> baris) {
-        try {
-            JSONObject body = new JSONObject();
-            body.put("model", model);
-            JSONArray pesan = new JSONArray();
-            JSONObject sys = new JSONObject();
-            sys.put("role", "system");
-            sys.put("content", "Kamu parser struk belanja dari gambar. Baca struk pada gambar dan "
-                + "identifikasi ITEM yang dibeli beserta harganya. Abaikan: header toko, tanggal, jam, "
-                + "nomor telepon, total, kembalian, tunai, metode bayar, pajak, poin. "
-                + "Harga item adalah angka terakhir pada barisnya. "
-                + "Jawab HANYA JSON array tanpa teks lain: [{\"nama\":\"...\",\"harga\":12345}]");
-            pesan.put(sys);
-
-            JSONObject usr = new JSONObject();
-            usr.put("role", "user");
-            if (dataUrl != null) {
-                JSONArray content = new JSONArray();
-                JSONObject teks = new JSONObject();
-                teks.put("type", "text");
-                teks.put("text", "Ini gambar struk. Teks OCR mentah sebagai bantuan:\n" + new JSONArray(baris).toString());
-                content.put(teks);
-                JSONObject img = new JSONObject();
-                img.put("type", "image_url");
-                JSONObject url = new JSONObject();
-                url.put("url", dataUrl);
-                img.put("image_url", url);
-                content.put(img);
-                usr.put("content", content);
-            } else {
-                usr.put("content", new JSONArray(baris).toString());
-            }
-            pesan.put(usr);
-            body.put("messages", pesan);
-            body.put("max_tokens", 1500);
-
-            String hasil = post(BASE + "/chat/completions", body.toString(), 120000);
-            if (hasil == null) return null;
-            String isi = new JSONObject(hasil).getJSONArray("choices").getJSONObject(0)
-                .getJSONObject("message").optString("content", "");
-            isi = isi.replace("```json", "").replace("```", "").trim();
+            ServerAi.Hasil hs = ServerAi.tanya(pesan, 1500);
+            if (hs.jawab == null) return null;
+            String isi = hs.jawab.replace("```json", "").replace("```", "").trim();
             int a = isi.indexOf('[');
             int b = isi.lastIndexOf(']');
             if (a < 0 || b <= a) return null;
@@ -635,50 +405,16 @@ public class TanyaAiActivity extends AppCompatActivity {
                 JSONObject o = arr.getJSONObject(i);
                 String nama = o.optString("nama", "").trim();
                 long harga = o.optLong("harga", 0);
-                if (harga > 0 && nama.length() >= 2) out.add(new ParserStrukHasil(nama, harga));
+                if (nama.length() < 2) continue;
+                if (hargaWajibPositif) {
+                    if (harga > 0) out.add(new ParserStrukHasil(nama, harga));
+                } else {
+                    out.add(new ParserStrukHasil(nama, Math.max(0, harga)));
+                }
             }
             return out.isEmpty() ? null : out;
         } catch (Exception e) {
             return null;
-        }
-    }
-
-    private static String keDataUrl(Bitmap bmp) {
-        if (bmp == null) return null;
-        try {
-            ByteArrayOutputStream bos = new ByteArrayOutputStream();
-            bmp.compress(Bitmap.CompressFormat.JPEG, 80, bos);
-            return "data:image/jpeg;base64," + Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP);
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    /** POST JSON ke bridge lokal; balikan isi respons, atau null bila HTTP >= 400. */
-    private static String post(String url, String body, int bacaTimeoutMs) {
-        HttpURLConnection c = null;
-        try {
-            c = (HttpURLConnection) new URL(url).openConnection();
-            c.setRequestMethod("POST");
-            c.setRequestProperty("Content-Type", "application/json");
-            c.setConnectTimeout(10000);
-            c.setReadTimeout(bacaTimeoutMs);
-            c.setDoOutput(true);
-            try (OutputStream os = c.getOutputStream()) {
-                os.write(body.getBytes(StandardCharsets.UTF_8));
-            }
-            int code = c.getResponseCode();
-            StringBuilder sb = new StringBuilder();
-            try (BufferedReader r = new BufferedReader(new InputStreamReader(
-                code >= 400 ? c.getErrorStream() : c.getInputStream(), StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = r.readLine()) != null) sb.append(line);
-            }
-            return code >= 400 ? null : sb.toString();
-        } catch (Exception e) {
-            return null;
-        } finally {
-            if (c != null) c.disconnect();
         }
     }
 
@@ -698,68 +434,6 @@ public class TanyaAiActivity extends AppCompatActivity {
 
     private static final ExecutorService eksekutorStatis = Executors.newSingleThreadExecutor();
     private static final android.os.Handler UI_ST = new android.os.Handler(android.os.Looper.getMainLooper());
-
-    // ===== Adapter model =====
-
-    private class ModelAdapter extends RecyclerView.Adapter<ModelAdapter.Holder> {
-        private final List<String> data = new ArrayList<>();
-        private String terpilih;
-
-        void submit(List<String> l) {
-            data.clear();
-            data.addAll(l);
-            notifyDataSetChanged();
-        }
-
-        void setTerpilih(String m) {
-            terpilih = m;
-            notifyDataSetChanged();
-        }
-
-        @NonNull
-        @Override
-        public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            return new Holder(LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.item_chip, parent, false));
-        }
-
-        @Override
-        public void onBindViewHolder(@NonNull Holder h, int pos) {
-            String m = data.get(pos);
-            h.chip.setText(labelModel(m));
-            boolean on = m.equals(terpilih);
-            // Chip terpilih memakai drawable gradasi membulat — JANGAN pakai
-            // R.color sebagai background (sudut membulatnya hilang).
-            h.chip.setBackgroundResource(on ? R.drawable.bg_chip_aktif : R.drawable.bg_chip);
-            h.chip.setTextColor(on ? android.graphics.Color.WHITE
-                : h.chip.getContext().getColor(R.color.on_surface));
-            h.chip.setOnClickListener(v -> pilihModel(m, true));
-        }
-
-        /** Label chip dipersingkat agar tidak terpotong menggantung di tepi layar. */
-        private static String labelModel(String m) {
-            String s = m == null ? "" : m;
-            if (s.toLowerCase(java.util.Locale.ROOT).endsWith("-free")) {
-                s = s.substring(0, s.length() - "-free".length());
-            }
-            if (s.length() > 22) s = s.substring(0, 21) + "…";
-            return s;
-        }
-
-        @Override
-        public int getItemCount() {
-            return data.size();
-        }
-
-        class Holder extends RecyclerView.ViewHolder {
-            TextView chip;
-
-            Holder(View v) {
-                super(v);
-                chip = v.findViewById(R.id.tv_chip);
-            }
-        }
-    }
 
     // ===== Adapter chat =====
 

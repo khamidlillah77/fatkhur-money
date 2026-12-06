@@ -33,16 +33,6 @@
             android:textStyle="bold" />
 
         <ImageView
-            android:id="@+id/btn_refresh_model"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Muat ulang model"
-            android:padding="8dp"
-            android:src="@drawable/ic_putar"
-            app:tint="@color/primary" />
-
-        <ImageView
             android:id="@+id/btn_batal"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -58,7 +48,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:text="Memuat…"
+        android:text="Server AI"
         android:textColor="@color/muted"
         android:textSize="11sp" />
 
@@ -70,13 +60,6 @@
         android:textColor="@color/muted"
         android:textSize="11sp"
         android:visibility="gone" />
-
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rv_model"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:clipToPadding="false" />
 
     <LinearLayout
         android:layout_width="match_parent"
