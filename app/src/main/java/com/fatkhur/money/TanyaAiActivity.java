@@ -216,10 +216,25 @@ public class TanyaAiActivity extends AppCompatActivity {
 
     /** Tambahkan kartu-kartu konfirmasi aksi ke riwayat. */
     private void tambahKartuAksi(List<AksiAi.Usulan> daftar) {
+        rapikanUsulan(daftar);
         for (AksiAi.Usulan u : daftar) {
             riwayat.add(new ChatAdapter.Pesan(u));
         }
         segarkanChat();
+    }
+
+    /**
+     * Rapikan label usulan sebelum jadi kartu: kategori dipangkas ke inti
+     * 1–2 kata dan diselaraskan ke nama kategori resmi; catatan dipangkas
+     * ke frasa pendek. Lihat {@link AksiAi#rapikan}.
+     */
+    private void rapikanUsulan(List<AksiAi.Usulan> daftar) {
+        DbHelper db = DbHelper.get(this);
+        List<String> masuk = new ArrayList<>();
+        for (Kategori k : db.kategoriByJenis(DbHelper.JENIS_MASUK)) masuk.add(k.nama);
+        List<String> keluar = new ArrayList<>();
+        for (Kategori k : db.kategoriByJenis(DbHelper.JENIS_KELUAR)) keluar.add(k.nama);
+        for (AksiAi.Usulan u : daftar) AksiAi.rapikan(u, masuk, keluar);
     }
 
     private void kirim() {
@@ -299,6 +314,7 @@ public class TanyaAiActivity extends AppCompatActivity {
                         st.setText("Dijawab: " + fDipakai + (manual ? " (manual)" : " (otomatis)"));
                     }
                     if (!hp.aksi.isEmpty()) {
+                        rapikanUsulan(hp.aksi);
                         for (AksiAi.Usulan u : hp.aksi) {
                             riwayat.add(new ChatAdapter.Pesan(u));
                         }
@@ -629,10 +645,24 @@ public class TanyaAiActivity extends AppCompatActivity {
         @Override
         public void onBindViewHolder(@NonNull Holder h, int pos) {
             String m = data.get(pos);
-            h.chip.setText(m);
+            h.chip.setText(labelModel(m));
             boolean on = m.equals(terpilih);
-            h.chip.setBackgroundResource(on ? R.color.primary : R.drawable.bg_chip);
+            // Chip terpilih memakai drawable gradasi membulat — JANGAN pakai
+            // R.color sebagai background (sudut membulatnya hilang).
+            h.chip.setBackgroundResource(on ? R.drawable.bg_chip_aktif : R.drawable.bg_chip);
+            h.chip.setTextColor(on ? android.graphics.Color.WHITE
+                : h.chip.getContext().getColor(R.color.on_surface));
             h.chip.setOnClickListener(v -> pilihModel(m, true));
+        }
+
+        /** Label chip dipersingkat agar tidak terpotong menggantung di tepi layar. */
+        private static String labelModel(String m) {
+            String s = m == null ? "" : m;
+            if (s.toLowerCase(java.util.Locale.ROOT).endsWith("-free")) {
+                s = s.substring(0, s.length() - "-free".length());
+            }
+            if (s.length() > 22) s = s.substring(0, 21) + "…";
+            return s;
         }
 
         @Override
@@ -713,27 +743,80 @@ public class TanyaAiActivity extends AppCompatActivity {
             }
         }
 
+        /** Ikon vektor per tipe aksi untuk kepala kartu. */
+        private static int ikonAksi(AksiAi.Usulan u) {
+            switch (u.tipe) {
+                case "transaksi":
+                    return "masuk".equals(u.jenis) ? R.drawable.ic_aksi_masuk : R.drawable.ic_aksi_keluar;
+                case "transfer": return R.drawable.ic_aksi_transfer;
+                case "tagihan":  return R.drawable.ic_kat_tagihan;
+                case "budget":   return R.drawable.ic_budget;
+                case "stok":     return R.drawable.ic_biz_restock;
+                case "bayar":    return R.drawable.ic_hutang;
+                default:         return R.drawable.ic_kat_umum;
+            }
+        }
+
+        /** Menu pemilih kategori resmi untuk chip pada kartu (transaksi & budget). */
+        private void pilihKategoriKartu(Holder h, AksiAi.Usulan u) {
+            if (u.selesai) return;
+            android.content.Context ctx = h.aksiKategori.getContext();
+            int jenis = (u.tipe.equals("transaksi") && "masuk".equals(u.jenis))
+                ? DbHelper.JENIS_MASUK : DbHelper.JENIS_KELUAR;
+            List<Kategori> daftar = DbHelper.get(ctx).kategoriByJenis(jenis);
+            if (daftar.isEmpty()) return;
+            android.widget.PopupMenu menu = new android.widget.PopupMenu(ctx, h.aksiKategori);
+            for (Kategori k : daftar) menu.getMenu().add(k.nama);
+            menu.setOnMenuItemClickListener(item -> {
+                u.kategori = String.valueOf(item.getTitle());
+                h.aksiKategori.setText(u.kategori + "  ▾");
+                return true;
+            });
+            menu.show();
+        }
+
         /** Ikat satu kartu konfirmasi aksi. Eksekusi HANYA dari tombol Simpan di sini. */
         private void ikatKartuAksi(Holder h, AksiAi.Usulan u) {
-            h.aksiJudul.setText("📋 " + u.judul());
-            h.aksiRincian.setText(u.ringkasan());
+            h.aksiIkon.setImageResource(ikonAksi(u));
+            h.aksiIkon.setColorFilter(h.itemView.getContext().getColor(R.color.primary));
+            h.aksiJudul.setText(u.judul());
 
             boolean adaNominal = u.tipe.equals("transaksi") || u.tipe.equals("transfer")
                 || u.tipe.equals("bayar") || u.tipe.equals("budget") || u.tipe.equals("stok");
-            h.aksiNominal.setVisibility(adaNominal ? View.VISIBLE : View.GONE);
+            h.aksiBlokNominal.setVisibility(adaNominal ? View.VISIBLE : View.GONE);
             if (adaNominal) {
-                h.aksiNominal.setHint(u.tipe.equals("stok") ? "Harga satuan (Rp)"
-                    : u.tipe.equals("budget") ? "Anggaran baru (Rp)" : "Nominal (Rp)");
+                h.aksiLabelNominal.setText(u.tipe.equals("stok") ? "HARGA SATUAN (RP)"
+                    : u.tipe.equals("budget") ? "ANGGARAN BARU (RP)" : "NOMINAL (RP)");
                 h.aksiNominal.setText(String.valueOf(u.tipe.equals("stok") ? u.hargaSatuan : u.nominal));
             }
+
+            boolean adaKategori = u.tipe.equals("transaksi") || u.tipe.equals("budget");
+            h.aksiBarisKategori.setVisibility(adaKategori ? View.VISIBLE : View.GONE);
+            if (adaKategori) {
+                h.aksiKategori.setText((u.kategori.isEmpty() ? "Pilih kategori" : u.kategori) + "  ▾");
+                h.aksiKategori.setOnClickListener(v -> pilihKategoriKartu(h, u));
+            }
+
+            boolean adaDompet = !u.dompet.isEmpty()
+                && (u.tipe.equals("transaksi") || u.tipe.equals("bayar") || u.tipe.equals("stok"));
+            h.aksiDompet.setVisibility(adaDompet ? View.VISIBLE : View.GONE);
+            if (adaDompet) h.aksiDompet.setText("Dompet: " + u.dompet);
+
+            // Rincian khusus kartu: tidak mengulang nominal/kategori/dompet/
+            // catatan yang sudah punya elemen sendiri (anti-duplikasi).
+            String rincian = u.rincianKartu();
+            h.aksiRincian.setVisibility(rincian.isEmpty() ? View.GONE : View.VISIBLE);
+            if (!rincian.isEmpty()) h.aksiRincian.setText(rincian);
+
             boolean adaKet = !u.tipe.equals("tagihan") && !u.tipe.equals("budget");
-            h.aksiKet.setVisibility(adaKet ? View.VISIBLE : View.GONE);
+            h.aksiBlokCatatan.setVisibility(adaKet ? View.VISIBLE : View.GONE);
             if (adaKet) h.aksiKet.setText(u.keterangan);
 
             boolean aktif = !u.selesai;
             h.aksiTombol.setVisibility(aktif ? View.VISIBLE : View.GONE);
             h.aksiNominal.setEnabled(aktif);
             h.aksiKet.setEnabled(aktif);
+            h.aksiKategori.setEnabled(aktif);
             h.aksiStatus.setVisibility(u.selesai ? View.VISIBLE : View.GONE);
             if (u.selesai) h.aksiStatus.setText(u.statusTeks);
 
@@ -796,19 +879,29 @@ public class TanyaAiActivity extends AppCompatActivity {
         static class Holder extends RecyclerView.ViewHolder {
             TextView teks;
             TextView bagikan;
+            android.widget.ImageView aksiIkon;
             TextView aksiJudul, aksiRincian, aksiStatus;
+            TextView aksiLabelNominal, aksiKategori, aksiDompet;
             EditText aksiNominal, aksiKet;
             View aksiTombol;
+            View aksiBlokNominal, aksiBarisKategori, aksiBlokCatatan;
             View aksiSimpan, aksiLewati;
 
             Holder(View v) {
                 super(v);
                 teks = v.findViewById(R.id.tv_chat);
                 bagikan = v.findViewById(R.id.btn_bagikan);
+                aksiIkon = v.findViewById(R.id.iv_aksi_ikon);
                 aksiJudul = v.findViewById(R.id.tv_aksi_judul);
                 aksiRincian = v.findViewById(R.id.tv_aksi_rincian);
                 aksiStatus = v.findViewById(R.id.tv_aksi_status);
+                aksiBlokNominal = v.findViewById(R.id.ll_aksi_nominal);
+                aksiLabelNominal = v.findViewById(R.id.tv_aksi_nominal_label);
                 aksiNominal = v.findViewById(R.id.et_aksi_nominal);
+                aksiBarisKategori = v.findViewById(R.id.ll_aksi_kategori);
+                aksiKategori = v.findViewById(R.id.tv_aksi_kategori);
+                aksiDompet = v.findViewById(R.id.tv_aksi_dompet);
+                aksiBlokCatatan = v.findViewById(R.id.ll_aksi_catatan);
                 aksiKet = v.findViewById(R.id.et_aksi_keterangan);
                 aksiTombol = v.findViewById(R.id.ll_aksi_tombol);
                 aksiSimpan = v.findViewById(R.id.btn_aksi_simpan);

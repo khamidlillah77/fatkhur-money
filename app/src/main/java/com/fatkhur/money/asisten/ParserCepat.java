@@ -121,8 +121,11 @@ public final class ParserCepat {
         u.jenis = (nb.contains("gaji") || nb.contains("masuk") || nb.contains("terima")
             || nb.contains("dapat") || nb.contains("bonus")) ? "masuk" : "keluar";
         u.nominal = nominal;
-        u.kategori = nama; // dicocokkan ke kategori yang ada saat eksekusi; jatuh ke cadangan bila tak ada
-        u.keterangan = nama;
+        // Label cukup intinya (1–2 kata), sama seperti usulan dari AI;
+        // penyelarasan ke nama kategori resmi dilakukan AksiAi.rapikan di UI.
+        String inti = AksiAi.intiLabel(nama, 2);
+        u.kategori = inti.isEmpty() ? nama : inti;
+        u.keterangan = u.kategori;
         return u;
     }
 

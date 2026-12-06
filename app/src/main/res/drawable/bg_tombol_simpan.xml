@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tombol utama kartu konfirmasi aksi: PERSEGI membulat radius 16dp
+     (bukan oval), gradasi ungu ke tosca mengikuti bg_hero_gradasi. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#33FFFFFF">
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <solid android:color="#FFFFFF" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="0"
+                android:startColor="@color/gradasi_awal"
+                android:centerColor="@color/gradasi_tengah"
+                android:endColor="@color/gradasi_akhir"
+                android:type="linear" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+</ripple>

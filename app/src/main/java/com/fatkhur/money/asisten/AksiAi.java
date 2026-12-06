@@ -113,6 +113,173 @@ public final class AksiAi {
             if (!keterangan.isEmpty()) s.append("\nCatatan: ").append(keterangan);
             return s.toString();
         }
+
+        /**
+         * Rincian khusus kartu konfirmasi: hanya baris yang TIDAK ditampilkan
+         * lewat elemen khusus kartu (nominal besar, chip kategori, baris
+         * dompet, kolom catatan) agar tidak ada duplikasi ringkasan-vs-kolom.
+         */
+        public String rincianKartu() {
+            StringBuilder s = new StringBuilder();
+            switch (tipe) {
+                case "transfer":
+                    s.append("Dari: ").append(dari).append("\nKe: ").append(ke);
+                    break;
+                case "tagihan":
+                    s.append("Tagihan: ").append(nama);
+                    break;
+                case "budget":
+                    s.append("Periode: per bulan");
+                    break;
+                case "stok":
+                    s.append("Produk: ").append(nama);
+                    s.append("\nQty: ").append(qty);
+                    s.append("\nTotal: ").append(Util.rupiah(qty * hargaSatuan));
+                    s.append("\nDibayar: ").append(dibayar < 0
+                        ? Util.rupiah(qty * hargaSatuan) + " (lunas)" : Util.rupiah(dibayar));
+                    if (!supplier.isEmpty()) s.append("\nSupplier: ").append(supplier);
+                    break;
+                case "bayar":
+                    s.append("piutang".equals(jenis) ? "Piutang: " : "Utang: ").append(nama);
+                    s.append("\nSumber: ").append("bisnis".equals(sumber) ? "Bisnis" : "Pribadi");
+                    break;
+                default:
+                    break;
+            }
+            return s.toString();
+        }
+    }
+
+    // ===== Perapian label (kategori & catatan) =====
+
+    /**
+     * Awalan kalimat perintah yang sering disalin AI/pengguna ke kolom
+     * kategori/catatan. Diurutkan dari yang terpanjang agar awalan majemuk
+     * ("dapat uang dari", "saya buat beli") terbuang utuh lebih dulu.
+     * Pencocokan selalu pada batas kata (diikuti spasi / akhir teks),
+     * sehingga kata sah seperti "Belanja" tidak ikut terpotong.
+     */
+    private static final String[] AWALAN_LABEL = {
+        "dapat uang dari", "dapet uang dari", "terima uang dari",
+        "saya buat beli", "aku buat beli", "saya buat bayar", "aku buat bayar",
+        "saya buat", "aku buat", "uang dari",
+        "saya beli", "aku beli", "saya bayar", "aku bayar",
+        "saya dapat", "aku dapat", "saya terima", "aku terima",
+        "buat beli", "untuk beli", "buat bayar", "untuk bayar",
+        "habis beli", "abis beli", "habis bayar", "tolong catat",
+        "saya", "aku", "dapat", "dapet", "terima", "tolong",
+        "beli", "membeli", "bayar", "membayar",
+        "buat", "untuk", "dari", "catat"
+    };
+
+    /**
+     * Ambil INTI label: buang awalan kalimat perintah yang berulang, rapikan
+     * spasi/tanda baca tepi, lalu batasi jumlah kata. Huruf pertama dijadikan
+     * kapital. Contoh: "Dapat uang dari bonus" → "Bonus";
+     * "Saya buat beli bensin" → "Bensin". Mengembalikan "" bila teks habis
+     * terbuang (pemanggil mempertahankan nilai aslinya).
+     */
+    public static String intiLabel(String teks, int maksKata) {
+        if (teks == null) return "";
+        String s = teks.trim().replaceAll("\\s+", " ");
+        s = s.replaceAll("^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{N}]+$", "");
+        boolean berubah = true;
+        while (berubah && !s.isEmpty()) {
+            berubah = false;
+            String bawah = s.toLowerCase(Locale.ROOT);
+            for (String aw : AWALAN_LABEL) {
+                if (bawah.equals(aw)) {
+                    s = "";
+                    berubah = true;
+                    break;
+                }
+                if (bawah.startsWith(aw + " ")) {
+                    s = s.substring(aw.length()).trim();
+                    berubah = true;
+                    break;
+                }
+            }
+        }
+        if (s.isEmpty()) return "";
+        String[] kata = s.split(" ");
+        if (kata.length > maksKata) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < maksKata; i++) {
+                if (i > 0) sb.append(' ');
+                sb.append(kata[i]);
+            }
+            s = sb.toString();
+        }
+        return s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1);
+    }
+
+    /**
+     * Cocokkan kandidat label ke nama kategori resmi yang sudah ada.
+     * Urutan: sama persis → saling mengandung → ada kata yang sama.
+     * Mengembalikan nama resmi, atau null bila tidak ada yang cocok.
+     */
+    public static String cocokkanKategori(String kandidat, List<String> daftarNama) {
+        if (kandidat == null || kandidat.isEmpty() || daftarNama == null) return null;
+        String k = kandidat.toLowerCase(Locale.ROOT);
+        for (String nama : daftarNama) {
+            if (nama.equalsIgnoreCase(kandidat)) return nama;
+        }
+        for (String nama : daftarNama) {
+            String n = nama.toLowerCase(Locale.ROOT);
+            if (n.length() >= 3 && (k.contains(n) || (k.length() >= 3 && n.contains(k)))) {
+                return nama;
+            }
+        }
+        String[] kataK = k.split(" ");
+        for (String nama : daftarNama) {
+            for (String wk : nama.toLowerCase(Locale.ROOT).split(" ")) {
+                if (wk.length() < 3) continue;
+                for (String kk : kataK) {
+                    if (kk.equals(wk)) return nama;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Rapikan kategori & catatan satu usulan SEBELUM kartu ditampilkan:
+     * kategori dipangkas ke inti 1–2 kata lalu diselaraskan ke nama resmi
+     * kategori yang ada (daftar masuk/keluar sesuai jenis); catatan dipangkas
+     * ke frasa pendek, dan dibersihkan bila isinya sama persis dengan
+     * kategori (menghindari duplikasi di kartu). Nominal & jenis aksi tidak
+     * pernah disentuh di sini.
+     */
+    public static void rapikan(Usulan u, List<String> katMasuk, List<String> katKeluar) {
+        if (u == null) return;
+        if ((u.tipe.equals("transaksi") || u.tipe.equals("budget")) && !u.kategori.isEmpty()) {
+            List<String> daftar = (u.tipe.equals("transaksi") && "masuk".equals(u.jenis))
+                ? katMasuk : katKeluar;
+            // 1) Buang awalan kalimat TANPA memangkas kata, lalu coba samakan
+            //    ke kategori resmi — nama resmi yang panjang (mis. "Makan &
+            //    Minum") tetap utuh dan dikenali.
+            String intiPanjang = intiLabel(u.kategori, 99);
+            String cocok = intiPanjang.isEmpty() ? null : cocokkanKategori(intiPanjang, daftar);
+            if (cocok != null) {
+                u.kategori = cocok;
+            } else {
+                // 2) Tak ada kategori resmi yang cocok → pangkas ke inti 1–2 kata.
+                String inti = intiLabel(u.kategori, 2);
+                if (!inti.isEmpty()) {
+                    String cocok2 = cocokkanKategori(inti, daftar);
+                    u.kategori = cocok2 != null ? cocok2 : inti;
+                }
+            }
+        }
+        if (!u.keterangan.isEmpty()) {
+            String inti = intiLabel(u.keterangan, 5);
+            if (!inti.isEmpty()) u.keterangan = inti;
+            if (u.tipe.equals("transaksi") && u.keterangan.equalsIgnoreCase(u.kategori)) {
+                // Catatan sama dengan kategori → kosongkan; saat eksekusi,
+                // keterangan otomatis memakai nama kategori.
+                u.keterangan = "";
+            }
+        }
     }
 
     public static class HasilParse {
@@ -424,6 +591,13 @@ public final class AksiAi {
             + "\"stok\" (produk, qty, harga_satuan, dibayar opsional, dompet opsional, supplier opsional), "
             + "\"bayar\" (sumber pribadi/bisnis, jenis piutang/utang, nama, nominal, dompet opsional). "
             + "Pakai NAMA persis seperti di data (nama dompet, kategori, tagihan, produk). "
+            + "ATURAN KATEGORI (wajib): kolom \"kategori\" hanya KATA KUNCI INTI 1-2 kata — "
+            + "contoh BENAR: \"Bonus\", \"Bensin\", \"Makan\", \"Gaji\"; contoh SALAH: "
+            + "\"Dapat uang dari bonus\" atau \"Saya buat beli bensin\" (itu kalimat pengguna, "
+            + "bukan kategori). Bila ada nama kategori di DATA yang cocok, pakai nama persis itu. "
+            + "ATURAN CATATAN (wajib): kolom \"keterangan\" cukup frasa pendek inti transaksinya "
+            + "(maksimal 5 kata, mis. \"Beli bensin\" atau \"Bonus dari kantor\"), "
+            + "jangan menyalin kalimat perintah pengguna. "
             + "Nominal selalu angka bulat rupiah tanpa titik/koma. "
             + "Aksi hanya USULAN: aplikasi akan menampilkan kartu konfirmasi dan pengguna yang memutuskan. "
             + "Jangan pernah mengklaim data sudah tersimpan/diubah. "
