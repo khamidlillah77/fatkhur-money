@@ -35,7 +35,7 @@ import java.util.concurrent.Executors;
 import android.content.Intent;
 import android.content.SharedPreferences;
 
-import com.fatkhur.money.ai.MesinAiLangsung;
+import com.fatkhur.money.ai.ServerAi;
 import com.fatkhur.money.asisten.AksiAi;
 import com.fatkhur.money.asisten.BriefingHarian;
 import com.fatkhur.money.asisten.ParserCepat;
@@ -144,15 +144,16 @@ public class TanyaAiActivity extends AppCompatActivity {
     }
 
     /**
-     * Label kecil sisa kuota AI langsung di header. Hanya tampil bila ada
-     * kunci BYOK terisi — tanpa kunci, jalur langsung tidak relevan.
+     * Label kecil sisa kuota jalur server di header. Hanya tampil bila
+     * server AI sudah dikonfigurasi — selama alamatnya masih placeholder,
+     * jalur server tidak relevan.
      */
     private void segarkanLabelKuota() {
         TextView tv = findViewById(R.id.tv_kuota_langsung);
         if (tv == null) return;
-        if (MesinAiLangsung.adaKunci(this)) {
+        if (ServerAi.siap()) {
             tv.setVisibility(View.VISIBLE);
-            tv.setText("Sisa AI langsung hari ini: " + MesinAiLangsung.sisaKuota(this));
+            tv.setText("Sisa AI langsung hari ini: " + ServerAi.sisaKuota(this));
         } else {
             tv.setVisibility(View.GONE);
         }
@@ -280,10 +281,9 @@ public class TanyaAiActivity extends AppCompatActivity {
             }
         }
 
-        // Jalur langsung (kunci sendiri) bisa menjawab walau daftar model
-        // bridge belum termuat — jangan blokir pengiriman hanya karena itu.
-        boolean langsungSiap = MesinAiLangsung.adaKunci(this)
-            && MesinAiLangsung.sisaKuota(this) > 0;
+        // Jalur server AI bisa menjawab walau daftar model bridge belum
+        // termuat — jangan blokir pengiriman hanya karena itu.
+        boolean langsungSiap = ServerAi.siap() && ServerAi.sisaKuota(this) > 0;
         if (!langsungSiap && modelsTersedia.isEmpty() && modelDipilih == null) {
             Toast.makeText(this, "Model belum siap", Toast.LENGTH_SHORT).show();
             return;
@@ -300,30 +300,30 @@ public class TanyaAiActivity extends AppCompatActivity {
             String dipakai = null;
             String jawab = null;
             String galatTerakhir = null;
-            boolean dariLangsung = false;
+            boolean dariServer = false;
 
-            // Kuota jalur langsung habis → beri tahu sekali sehari di chat,
+            // Kuota jalur server habis → beri tahu sekali sehari di chat,
             // lalu lanjut ke jalur bridge seperti biasa.
             boolean beriTahuKuota = false;
-            if (MesinAiLangsung.adaKunci(this) && MesinAiLangsung.sisaKuota(this) <= 0
-                    && MesinAiLangsung.perluBeriTahuHabis(this)) {
-                MesinAiLangsung.tandaiBeriTahuHabis(this);
+            if (ServerAi.siap() && ServerAi.sisaKuota(this) <= 0
+                    && ServerAi.perluBeriTahuHabis(this)) {
+                ServerAi.tandaiBeriTahuHabis(this);
                 beriTahuKuota = true;
             }
 
-            // 1) Jalur langsung BYOK: Gemini → Groq (di dalam MesinAiLangsung).
+            // 1) Jalur server AI pribadi (proxy di server pengguna; kunci
+            //    penyedia ada di server, aplikasi tidak menyimpan apa pun).
             //    Responsnya melewati pemrosesan yang sama persis dengan jalur
             //    bridge di bawah (AksiAi.parse dsb. di thread UI).
-            if (MesinAiLangsung.adaKunci(this) && MesinAiLangsung.sisaKuota(this) > 0) {
-                MesinAiLangsung.Hasil hl = MesinAiLangsung.tanya(this, pesan);
-                if (hl.jawab != null && !hl.jawab.isEmpty()) {
-                    jawab = hl.jawab;
-                    dipakai = hl.penyedia + " (" + hl.model + ")";
-                    dariLangsung = true;
+            if (ServerAi.siap() && ServerAi.sisaKuota(this) > 0) {
+                ServerAi.Hasil hs = ServerAi.tanya(pesan);
+                if (hs.jawab != null && !hs.jawab.isEmpty()) {
+                    jawab = hs.jawab;
+                    dariServer = true;
                     // Hanya jawaban berhasil yang mengurangi kuota.
-                    MesinAiLangsung.catatBerhasil(this);
+                    ServerAi.catatBerhasil(this);
                 } else {
-                    galatTerakhir = hl.galat;
+                    galatTerakhir = hs.galat;
                 }
             }
 
@@ -341,15 +341,15 @@ public class TanyaAiActivity extends AppCompatActivity {
             final String fDipakai = dipakai;
             final String fJawab = jawab;
             final String fGalat = galatTerakhir;
-            final boolean fDariLangsung = dariLangsung;
+            final boolean fDariServer = dariServer;
             final boolean fBeriTahuKuota = beriTahuKuota;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (!riwayat.isEmpty()) riwayat.remove(riwayat.size() - 1);
                 if (fBeriTahuKuota) {
                     riwayat.add(new ChatAdapter.Pesan("ai",
-                        "Kuota AI langsung hari ini sudah habis (maks "
-                            + MesinAiLangsung.KUOTA_HARIAN + "). Sementara memakai jalur AI bawaan aplikasi ya."));
+                        "Kuota AI server hari ini sudah habis (maks "
+                            + ServerAi.KUOTA_HARIAN + "). Sementara memakai jalur AI bawaan aplikasi ya."));
                 }
                 if (fJawab == null) {
                     // Cadangan lokal: pola "nama nominal" tetap bisa jadi draf
@@ -361,8 +361,8 @@ public class TanyaAiActivity extends AppCompatActivity {
                             "AI sedang tidak bisa dihubungi, tapi kubuatkan draf dari pola teksmu. Periksa lalu ketuk Simpan ya."));
                         tambahKartuAksi(cadangan);
                     } else if (fGalat != null) {
-                        // Jalur langsung sempat dicoba dan penyedia memberi
-                        // sebab yang jelas — tampilkan itu, bukan pesan umum.
+                        // Jalur server sempat dicoba dan server memberi sebab
+                        // yang jelas — tampilkan itu, bukan pesan umum.
                         riwayat.add(new ChatAdapter.Pesan("ai",
                             "Gagal menjawab. " + fGalat
                                 + " Jalur AI bawaan juga belum berhasil — coba lagi nanti, "
@@ -382,18 +382,17 @@ public class TanyaAiActivity extends AppCompatActivity {
                         teksTampil = "Siap — ini usulannya. Periksa rinciannya, lalu ketuk Simpan bila sudah benar.";
                     }
                     riwayat.add(new ChatAdapter.Pesan("ai", teksTampil));
-                    if (fDipakai != null) {
+                    if (fDariServer) {
+                        // Jawaban dari server AI: chip model bridge tidak ikut
+                        // berubah; header menyebut sumbernya.
                         TextView st = findViewById(R.id.tv_status_model);
-                        if (fDariLangsung) {
-                            // Jawaban jalur langsung: chip model bridge tidak
-                            // ikut berubah; header cukup menyebut penyedianya.
-                            st.setText("Dijawab: " + fDipakai);
-                            segarkanLabelKuota();
-                        } else {
-                            modelAdapter.setTerpilih(fDipakai);
-                            if (!manual) modelDipilih = fDipakai;
-                            st.setText("Dijawab: " + fDipakai + (manual ? " (manual)" : " (otomatis)"));
-                        }
+                        st.setText("Dijawab: Server AI");
+                        segarkanLabelKuota();
+                    } else if (fDipakai != null) {
+                        modelAdapter.setTerpilih(fDipakai);
+                        if (!manual) modelDipilih = fDipakai;
+                        TextView st = findViewById(R.id.tv_status_model);
+                        st.setText("Dijawab: " + fDipakai + (manual ? " (manual)" : " (otomatis)"));
                     }
                     if (!hp.aksi.isEmpty()) {
                         rapikanUsulan(hp.aksi);
