@@ -62,6 +62,15 @@
         android:textColor="@color/muted"
         android:textSize="11sp" />
 
+    <TextView
+        android:id="@+id/tv_kuota_langsung"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="1dp"
+        android:textColor="@color/muted"
+        android:textSize="11sp"
+        android:visibility="gone" />
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rv_model"
         android:layout_width="match_parent"

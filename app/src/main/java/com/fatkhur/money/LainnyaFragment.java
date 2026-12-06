@@ -43,6 +43,7 @@ public class LainnyaFragment extends Fragment {
         v.findViewById(R.id.btn_tambah_hutang).setOnClickListener(x -> dialogHutang(0));
         v.findViewById(R.id.btn_tambah_piutang).setOnClickListener(x -> dialogHutang(1));
         v.findViewById(R.id.btn_pin).setOnClickListener(x -> PinHelper.dialogPin(requireContext()));
+        v.findViewById(R.id.btn_ai_langsung).setOnClickListener(x -> dialogAiLangsung());
         v.findViewById(R.id.btn_backup).setOnClickListener(x -> ExportHelper.backup(requireContext()));
         v.findViewById(R.id.btn_restore).setOnClickListener(x -> ExportHelper.restore(requireContext()));
         v.findViewById(R.id.btn_export_csv2).setOnClickListener(x -> ExportHelper.exportCsv(requireContext()));
@@ -65,6 +66,38 @@ public class LainnyaFragment extends Fragment {
         } catch (Exception ignored) {
             // DB bermasalah: jangan crash
         }
+    }
+
+    /**
+     * Pengaturan AI Langsung (BYOK): kunci Gemini & Groq milik pengguna.
+     * Kunci disimpan MesinAiLangsung di SharedPreferences privat — tidak
+     * masuk database dan tidak ikut backup/export.
+     */
+    private void dialogAiLangsung() {
+        if (!isAdded()) return;
+        android.content.Context ctx = requireContext();
+        View v = LayoutInflater.from(ctx).inflate(R.layout.dialog_ai_langsung, null, false);
+        EditText etGemini = v.findViewById(R.id.et_kunci_gemini);
+        EditText etGroq = v.findViewById(R.id.et_kunci_groq);
+        TextView stGemini = v.findViewById(R.id.tv_status_gemini);
+        TextView stGroq = v.findViewById(R.id.tv_status_groq);
+
+        String kg = com.fatkhur.money.ai.MesinAiLangsung.kunciGemini(ctx);
+        String kq = com.fatkhur.money.ai.MesinAiLangsung.kunciGroq(ctx);
+        etGemini.setText(kg);
+        etGroq.setText(kq);
+        stGemini.setText(kg.isEmpty() ? "Belum terisi" : "Sudah terisi ✓");
+        stGroq.setText(kq.isEmpty() ? "Belum terisi" : "Sudah terisi ✓");
+
+        new AlertDialog.Builder(ctx)
+            .setView(v)
+            .setPositiveButton("Simpan", (d, w) -> {
+                com.fatkhur.money.ai.MesinAiLangsung.simpanKunci(ctx,
+                    etGemini.getText().toString(), etGroq.getText().toString());
+                Toast.makeText(ctx, "Kunci AI langsung disimpan", Toast.LENGTH_SHORT).show();
+            })
+            .setNegativeButton("Batal", null)
+            .show();
     }
 
     /** Transfer uang antar dompet: catat keluar dari dompet A + masuk ke dompet B. */

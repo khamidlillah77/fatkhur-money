@@ -35,6 +35,7 @@ import java.util.concurrent.Executors;
 import android.content.Intent;
 import android.content.SharedPreferences;
 
+import com.fatkhur.money.ai.MesinAiLangsung;
 import com.fatkhur.money.asisten.AksiAi;
 import com.fatkhur.money.asisten.BriefingHarian;
 import com.fatkhur.money.asisten.ParserCepat;
@@ -125,6 +126,8 @@ public class TanyaAiActivity extends AppCompatActivity {
         }
         muatModel();
 
+        segarkanLabelKuota();
+
         chatAdapter.submit(new ArrayList<>());
         riwayat.add(new ChatAdapter.Pesan("ai", bisnis
             ? "Halo! 👋 Aku sudah membaca data bisnismu: kas, stok, penjualan, laba, piutang, dan utang. "
@@ -132,6 +135,27 @@ public class TanyaAiActivity extends AppCompatActivity {
             : "Halo! 👋 Aku sudah bisa membaca data keuanganmu. Tanya apa saja: cara nabung, atur budget, "
                 + "lunasi hutang, atau kurangi pengeluaran."));
         chatAdapter.submit(riwayat);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        segarkanLabelKuota();
+    }
+
+    /**
+     * Label kecil sisa kuota AI langsung di header. Hanya tampil bila ada
+     * kunci BYOK terisi — tanpa kunci, jalur langsung tidak relevan.
+     */
+    private void segarkanLabelKuota() {
+        TextView tv = findViewById(R.id.tv_kuota_langsung);
+        if (tv == null) return;
+        if (MesinAiLangsung.adaKunci(this)) {
+            tv.setVisibility(View.VISIBLE);
+            tv.setText("Sisa AI langsung hari ini: " + MesinAiLangsung.sisaKuota(this));
+        } else {
+            tv.setVisibility(View.GONE);
+        }
     }
 
     private void muatModel() {
@@ -256,7 +280,11 @@ public class TanyaAiActivity extends AppCompatActivity {
             }
         }
 
-        if (modelsTersedia.isEmpty() && modelDipilih == null) {
+        // Jalur langsung (kunci sendiri) bisa menjawab walau daftar model
+        // bridge belum termuat — jangan blokir pengiriman hanya karena itu.
+        boolean langsungSiap = MesinAiLangsung.adaKunci(this)
+            && MesinAiLangsung.sisaKuota(this) > 0;
+        if (!langsungSiap && modelsTersedia.isEmpty() && modelDipilih == null) {
             Toast.makeText(this, "Model belum siap", Toast.LENGTH_SHORT).show();
             return;
         }
@@ -271,19 +299,58 @@ public class TanyaAiActivity extends AppCompatActivity {
             JSONArray pesan = susunPesan(snapshot);
             String dipakai = null;
             String jawab = null;
-            for (String m : urutanKandidat()) {
-                String j = chat(m, pesan);
-                if (j != null && !j.isEmpty()) {
-                    dipakai = m;
-                    jawab = j;
-                    break;
+            String galatTerakhir = null;
+            boolean dariLangsung = false;
+
+            // Kuota jalur langsung habis → beri tahu sekali sehari di chat,
+            // lalu lanjut ke jalur bridge seperti biasa.
+            boolean beriTahuKuota = false;
+            if (MesinAiLangsung.adaKunci(this) && MesinAiLangsung.sisaKuota(this) <= 0
+                    && MesinAiLangsung.perluBeriTahuHabis(this)) {
+                MesinAiLangsung.tandaiBeriTahuHabis(this);
+                beriTahuKuota = true;
+            }
+
+            // 1) Jalur langsung BYOK: Gemini → Groq (di dalam MesinAiLangsung).
+            //    Responsnya melewati pemrosesan yang sama persis dengan jalur
+            //    bridge di bawah (AksiAi.parse dsb. di thread UI).
+            if (MesinAiLangsung.adaKunci(this) && MesinAiLangsung.sisaKuota(this) > 0) {
+                MesinAiLangsung.Hasil hl = MesinAiLangsung.tanya(this, pesan);
+                if (hl.jawab != null && !hl.jawab.isEmpty()) {
+                    jawab = hl.jawab;
+                    dipakai = hl.penyedia + " (" + hl.model + ")";
+                    dariLangsung = true;
+                    // Hanya jawaban berhasil yang mengurangi kuota.
+                    MesinAiLangsung.catatBerhasil(this);
+                } else {
+                    galatTerakhir = hl.galat;
+                }
+            }
+
+            // 2) Jalur bridge OpenCode lama, tidak berubah.
+            if (jawab == null) {
+                for (String m : urutanKandidat()) {
+                    String j = chat(m, pesan);
+                    if (j != null && !j.isEmpty()) {
+                        dipakai = m;
+                        jawab = j;
+                        break;
+                    }
                 }
             }
             final String fDipakai = dipakai;
             final String fJawab = jawab;
+            final String fGalat = galatTerakhir;
+            final boolean fDariLangsung = dariLangsung;
+            final boolean fBeriTahuKuota = beriTahuKuota;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (!riwayat.isEmpty()) riwayat.remove(riwayat.size() - 1);
+                if (fBeriTahuKuota) {
+                    riwayat.add(new ChatAdapter.Pesan("ai",
+                        "Kuota AI langsung hari ini sudah habis (maks "
+                            + MesinAiLangsung.KUOTA_HARIAN + "). Sementara memakai jalur AI bawaan aplikasi ya."));
+                }
                 if (fJawab == null) {
                     // Cadangan lokal: pola "nama nominal" tetap bisa jadi draf
                     // kartu konfirmasi walau AI tidak bisa dihubungi.
@@ -293,6 +360,14 @@ public class TanyaAiActivity extends AppCompatActivity {
                         riwayat.add(new ChatAdapter.Pesan("ai",
                             "AI sedang tidak bisa dihubungi, tapi kubuatkan draf dari pola teksmu. Periksa lalu ketuk Simpan ya."));
                         tambahKartuAksi(cadangan);
+                    } else if (fGalat != null) {
+                        // Jalur langsung sempat dicoba dan penyedia memberi
+                        // sebab yang jelas — tampilkan itu, bukan pesan umum.
+                        riwayat.add(new ChatAdapter.Pesan("ai",
+                            "Gagal menjawab. " + fGalat
+                                + " Jalur AI bawaan juga belum berhasil — coba lagi nanti, "
+                                + "atau ketuk ikon muat ulang untuk memuat ulang model."));
+                        segarkanChat();
                     } else {
                         riwayat.add(new ChatAdapter.Pesan("ai",
                             "Gagal menjawab. Coba lagi, atau ketuk ikon muat ulang untuk memuat ulang model."));
@@ -308,10 +383,17 @@ public class TanyaAiActivity extends AppCompatActivity {
                     }
                     riwayat.add(new ChatAdapter.Pesan("ai", teksTampil));
                     if (fDipakai != null) {
-                        modelAdapter.setTerpilih(fDipakai);
-                        if (!manual) modelDipilih = fDipakai;
                         TextView st = findViewById(R.id.tv_status_model);
-                        st.setText("Dijawab: " + fDipakai + (manual ? " (manual)" : " (otomatis)"));
+                        if (fDariLangsung) {
+                            // Jawaban jalur langsung: chip model bridge tidak
+                            // ikut berubah; header cukup menyebut penyedianya.
+                            st.setText("Dijawab: " + fDipakai);
+                            segarkanLabelKuota();
+                        } else {
+                            modelAdapter.setTerpilih(fDipakai);
+                            if (!manual) modelDipilih = fDipakai;
+                            st.setText("Dijawab: " + fDipakai + (manual ? " (manual)" : " (otomatis)"));
+                        }
                     }
                     if (!hp.aksi.isEmpty()) {
                         rapikanUsulan(hp.aksi);

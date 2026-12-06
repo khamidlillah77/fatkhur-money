@@ -185,6 +185,18 @@
                 android:textColor="@color/on_surface" />
 
             <Button
+                android:id="@+id/btn_ai_langsung"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:drawablePadding="12dp"
+                android:drawableStart="@drawable/ic_kunci"
+                android:gravity="start|center_vertical"
+                android:padding="16dp"
+                android:text="AI Langsung (Kunci Sendiri)"
+                android:textColor="@color/on_surface" />
+
+            <Button
                 android:id="@+id/btn_pin"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
