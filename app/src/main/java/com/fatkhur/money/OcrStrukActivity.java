@@ -115,26 +115,86 @@ public class OcrStrukActivity extends AppCompatActivity {
                 return;
             }
             ivStruk.setImageBitmap(bmp);
-            recognizer.process(InputImage.fromBitmap(bmp, 0))
-                .addOnSuccessListener(text -> {
-                    progress.setVisibility(View.GONE);
-                    List<String> baris = new ArrayList<>();
-                    for (com.google.mlkit.vision.text.Text.TextBlock block : text.getTextBlocks()) {
-                        for (com.google.mlkit.vision.text.Text.Line line : block.getLines()) {
-                            baris.add(line.getText());
-                        }
-                    }
-                    ivStruk.setTag(baris); // simpan baris mentah utk AI
-                    parseDenganAi(baris);
-                })
-                .addOnFailureListener(e -> {
-                    progress.setVisibility(View.GONE);
-                    Toast.makeText(this, "OCR gagal: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                });
+            parseDenganVision(bmp);
         } catch (Exception e) {
             progress.setVisibility(View.GONE);
             Toast.makeText(this, "Gambar gagal dimuat", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    /**
+     * Jalur UTAMA (v2.2.25): kirim GAMBAR ke endpoint vision server
+     * (/v1/ocr) — model membaca foto struk/catatan langsung. Coba prompt
+     * struk dulu, lalu prompt catatan tulisan tangan. Keduanya gagal
+     * (server mati, kuota habis, hasil kosong) → jatuh ke pipa teks
+     * ML Kit di {@link #parseDenganTeksMlKit(Bitmap)}.
+     */
+    private void parseDenganVision(Bitmap bmp) {
+        progress.setVisibility(View.VISIBLE);
+        TanyaAiActivity.strukturkanStrukVision(this, bmp, hasil -> {
+            if (tampilkanHasil(hasil, true)) {
+                progress.setVisibility(View.GONE);
+                return;
+            }
+            // Bukan struk cetak? Coba mode catatan tulisan tangan
+            // (daftar belanja tangan) — tetap lewat vision.
+            TanyaAiActivity.strukturkanCatatanVision(this, bmp, hasilCatatan -> {
+                if (tampilkanHasil(hasilCatatan, false)) {
+                    progress.setVisibility(View.GONE);
+                    Toast.makeText(OcrStrukActivity.this,
+                        "Catatan terbaca — periksa item & isi totalnya sebelum simpan.",
+                        Toast.LENGTH_LONG).show();
+                    return;
+                }
+                // Vision tidak berhasil → cadangan: teks ML Kit.
+                parseDenganTeksMlKit(bmp);
+            });
+        });
+    }
+
+    /**
+     * Cadangan lapis kedua: baca teks foto dengan ML Kit di perangkat,
+     * lalu susun itemnya lewat jalur teks Server AI / parser lokal.
+     */
+    private void parseDenganTeksMlKit(Bitmap bmp) {
+        recognizer.process(InputImage.fromBitmap(bmp, 0))
+            .addOnSuccessListener(text -> {
+                List<String> baris = new ArrayList<>();
+                for (com.google.mlkit.vision.text.Text.TextBlock block : text.getTextBlocks()) {
+                    for (com.google.mlkit.vision.text.Text.Line line : block.getLines()) {
+                        baris.add(line.getText());
+                    }
+                }
+                ivStruk.setTag(baris); // simpan baris mentah utk AI
+                parseDenganAi(baris);
+            })
+            .addOnFailureListener(e -> {
+                progress.setVisibility(View.GONE);
+                Toast.makeText(this, "OCR gagal: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            });
+    }
+
+    /**
+     * Isi daftar item dari hasil susunan AI (vision maupun teks).
+     * Mode struk: harga wajib > 0. Mode catatan: harga boleh 0.
+     * Mengembalikan true bila ada item yang tampil.
+     */
+    private boolean tampilkanHasil(List<TanyaAiActivity.ParserStrukHasil> hasil,
+                                     boolean modeStruk) {
+        if (hasil == null || hasil.isEmpty()) return false;
+        items.clear();
+        for (TanyaAiActivity.ParserStrukHasil h : hasil) {
+            if (h.nama == null || h.nama.length() < 2) continue;
+            if (modeStruk) {
+                if (h.harga > 0) items.add(new ParserStruk.Item(h.nama, h.harga, ""));
+            } else {
+                items.add(new ParserStruk.Item(h.nama, Math.max(0, h.harga), ""));
+            }
+        }
+        if (items.isEmpty()) return false;
+        adapter.notifyDataSetChanged();
+        isiTotalOtomatis();
+        return true;
     }
 
     /**
@@ -145,31 +205,13 @@ public class OcrStrukActivity extends AppCompatActivity {
         progress.setVisibility(View.VISIBLE);
         TanyaAiActivity.strukturkanStruk(this, baris, hasil -> {
             progress.setVisibility(View.GONE);
-            if (hasil != null && !hasil.isEmpty()) {
-                items.clear();
-                for (TanyaAiActivity.ParserStrukHasil h : hasil) {
-                    if (h.harga > 0 && h.nama != null && h.nama.length() >= 2) {
-                        items.add(new ParserStruk.Item(h.nama, h.harga, ""));
-                    }
-                }
-                adapter.notifyDataSetChanged();
-                isiTotalOtomatis();
-                return;
-            }
+            if (tampilkanHasil(hasil, true)) return;
             // Bukan struk cetak? Coba mode catatan tulisan tangan
             // (daftar belanja tangan) sebelum menyerah ke parser lokal.
             progress.setVisibility(View.VISIBLE);
             TanyaAiActivity.strukturkanCatatan(this, baris, hasilCatatan -> {
                 progress.setVisibility(View.GONE);
-                if (hasilCatatan != null && !hasilCatatan.isEmpty()) {
-                    items.clear();
-                    for (TanyaAiActivity.ParserStrukHasil h : hasilCatatan) {
-                        if (h.nama != null && h.nama.length() >= 2) {
-                            items.add(new ParserStruk.Item(h.nama, Math.max(0, h.harga), ""));
-                        }
-                    }
-                    adapter.notifyDataSetChanged();
-                    isiTotalOtomatis();
+                if (tampilkanHasil(hasilCatatan, false)) {
                     Toast.makeText(OcrStrukActivity.this,
                         "Catatan terbaca — periksa item & isi totalnya sebelum simpan.",
                         Toast.LENGTH_LONG).show();

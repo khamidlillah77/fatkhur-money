@@ -28,6 +28,9 @@ import java.util.Locale;
  *     Authorization: Bearer {APP_TOKEN}
  *     body: {"model": MODEL, "messages": [...], "max_tokens": 800}
  *
+ * OCR memakai endpoint pendamping POST {BASE_URL}/v1/ocr (gambar data
+ * URL + prompt) — lihat {@link #ocrVision}.
+ *
  * Format messages sama persis dengan jalur bridge lama (system/user/
  * assistant), jadi pembangunan prompt/konteks dan pemrosesan respons
  * (protokol aksi AksiAi → kartu konfirmasi) tidak berubah sama sekali.
@@ -147,13 +150,49 @@ public final class ServerAi {
 
     /** Varian dengan batas token jawaban sendiri (mis. OCR butuh lebih panjang). */
     public static Hasil tanya(JSONArray pesan, int maksToken) {
-        Hasil h = new Hasil();
         try {
             JSONObject body = new JSONObject();
             body.put("model", MODEL);
             body.put("messages", pesan);
             body.put("max_tokens", maksToken);
-            HasilHttp hh = postHasil(BASE_URL + "/v1/chat/completions", body.toString());
+            return prosesRespons(postHasil(BASE_URL + "/v1/chat/completions", body.toString()));
+        } catch (Exception e) {
+            Hasil h = new Hasil();
+            h.galat = "Server AI gagal diproses (" + e.getClass().getSimpleName() + ").";
+            return h;
+        }
+    }
+
+    /**
+     * OCR berbasis VISION lewat server: kirim GAMBAR (data URL base64)
+     * beserta prompt ke endpoint khusus OCR server:
+     *
+     *     POST {BASE_URL}/v1/ocr
+     *     Authorization: Bearer {APP_TOKEN}
+     *     body: {"image": "<data URL base64>", "prompt": "<instruksi OCR>"}
+     *
+     * Respons berbentuk kompatibel-OpenAI (choices[0].message.content),
+     * sama seperti {@link #tanya} — pemanggil mengurai isinya (JSON item).
+     * Sejak v2.2.25 inilah jalur UTAMA OCR aplikasi; teks ML Kit hanya
+     * cadangan bila endpoint ini gagal.
+     */
+    public static Hasil ocrVision(String dataUrl, String prompt) {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("image", dataUrl);
+            body.put("prompt", prompt);
+            return prosesRespons(postHasil(BASE_URL + "/v1/ocr", body.toString()));
+        } catch (Exception e) {
+            Hasil h = new Hasil();
+            h.galat = "Server AI gagal diproses (" + e.getClass().getSimpleName() + ").";
+            return h;
+        }
+    }
+
+    /** Ubah respons HTTP mentah menjadi {@link Hasil} (dipakai chat & OCR vision). */
+    private static Hasil prosesRespons(HasilHttp hh) {
+        Hasil h = new Hasil();
+        try {
             if (hh.galatKoneksi != null) {
                 h.koneksi = true;
                 h.galat = "Server AI tidak terjangkau — " + hh.galatKoneksi;

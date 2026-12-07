@@ -2,8 +2,10 @@ package com.fatkhur.money;
 
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.util.Base64;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -19,6 +21,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -39,8 +42,9 @@ import com.fatkhur.money.asisten.SimulasiCicilan;
  * Fitur:
  *  - Ringkasan data keuangan pengguna otomatis disuntik ke setiap pertanyaan.
  *  - Jawaban bisa memuat usulan aksi terstruktur → kartu konfirmasi (AksiAi).
- *  - Struk/catatan: teks ML Kit disusun Server AI menjadi item; parser
- *    lokal adalah penolong bila server tidak terjangkau.
+ *  - Struk/catatan: GAMBAR dibaca model vision lewat Server AI
+ *    (/v1/ocr); cadangan berlapis: teks ML Kit → Server AI → parser
+ *    lokal, bila jalur vision tidak terjangkau.
  *  - Briefing, Simulasi Cicilan, dan Parser Cepat murni lokal (tanpa AI).
  */
 public class TanyaAiActivity extends AppCompatActivity {
@@ -318,11 +322,24 @@ public class TanyaAiActivity extends AppCompatActivity {
 
     // ===== OCR struk/catatan via Server AI (static) =====
     //
-    // PERUBAHAN PENDEKATAN (v2.2.24): dulu langkah ini mengirim GAMBAR
-    // (vision, data URL JPEG) + teks ML Kit ke model bridge lokal. Server
-    // AI hanya menerima teks, jadi masukannya sekarang MURNI teks hasil
-    // ML Kit — gambar tidak lagi dikirim. Prompt disesuaikan: model
-    // menyusun item dari teks OCR, bukan membaca gambar.
+    // PENDEKATAN (v2.2.25): jalur UTAMA kembali ke VISION — gambar foto
+    // dikirim ke endpoint /v1/ocr server dan model membaca gambarnya
+    // langsung (lebih akurat daripada teks ML Kit). Format JSON hasil
+    // sama persis dengan jalur teks, jadi penguraian & layar tinjau
+    // tidak berubah. Rantai cadangan: vision gagal → teks ML Kit
+    // disusun Server AI (metode strukturkan* di bawah) → ParserStruk
+    // lokal. Prompt teks di bawah tetap dipakai jalur cadangan itu.
+
+    private static final String PROMPT_STRUK_VISION = "Kamu parser struk belanja. Lihat GAMBAR "
+        + "struk belanja yang diberikan. Identifikasi ITEM yang dibeli beserta harganya. "
+        + "Abaikan: header toko, tanggal, jam, nomor telepon, total, kembalian, tunai, metode "
+        + "bayar, pajak, poin. Harga item adalah harga yang tertera untuk item itu. "
+        + "Jawab HANYA JSON array tanpa teks lain: [{\"nama\":\"...\",\"harga\":12345}]";
+
+    private static final String PROMPT_CATATAN_VISION = "Kamu membaca CATATAN BELANJA TULISAN "
+        + "TANGAN pada GAMBAR yang diberikan. Identifikasi tiap barang beserta harganya BILA "
+        + "tertulis (harga boleh 0 bila tidak ada). Abaikan coretan dan tulisan yang bukan nama "
+        + "barang. Jawab HANYA JSON array tanpa teks lain: [{\"nama\":\"...\",\"harga\":0}]";
 
     private static final String PROMPT_STRUK = "Kamu parser struk belanja. Berikut teks struk "
         + "hasil OCR (ML Kit); susunannya mungkin berantakan dan ada kata yang salah baca — "
@@ -336,6 +353,81 @@ public class TanyaAiActivity extends AppCompatActivity {
         + "perbaiki dari konteksnya bila jelas. Identifikasi tiap barang beserta harganya BILA "
         + "tertulis (harga boleh 0 bila tidak ada). Abaikan coretan dan tulisan yang bukan nama "
         + "barang. Jawab HANYA JSON array tanpa teks lain: [{\"nama\":\"...\",\"harga\":0}]";
+
+    /**
+     * Jalur UTAMA OCR struk (v2.2.25): kirim GAMBAR struk ke endpoint
+     * vision server (/v1/ocr) dan urai JSON item jawabannya. Jawaban
+     * yang berhasil mengurangi kuota harian server, sama seperti chat.
+     * Callback menerima null bila kuota habis, server gagal, gambar
+     * gagal dikodekan, atau jawaban tidak bisa diurai — pemanggil jatuh
+     * ke rantai cadangan (teks ML Kit → parser lokal).
+     */
+    public static void strukturkanStrukVision(Context ctx, Bitmap bmp, interfaceHasil callback) {
+        final Context app = ctx.getApplicationContext();
+        eksekutorStatis.execute(() -> {
+            List<ParserStrukHasil> out = null;
+            if (ServerAi.sisaKuota(app) > 0) {
+                out = strukturViaVision(PROMPT_STRUK_VISION, bmp, true);
+                if (out != null) ServerAi.catatBerhasil(app);
+            }
+            final List<ParserStrukHasil> f = out;
+            UI_ST.post(() -> callback.onHasil(f));
+        });
+    }
+
+    /**
+     * Jalur UTAMA OCR catatan tulisan tangan (v2.2.25): sama seperti
+     * {@link #strukturkanStrukVision} tetapi dengan prompt catatan —
+     * item boleh tanpa harga (harga 0). Hasilnya tetap ditinjau
+     * pengguna di layar OCR sebelum disimpan.
+     */
+    public static void strukturkanCatatanVision(Context ctx, Bitmap bmp, interfaceHasil callback) {
+        final Context app = ctx.getApplicationContext();
+        eksekutorStatis.execute(() -> {
+            List<ParserStrukHasil> out = null;
+            if (ServerAi.sisaKuota(app) > 0) {
+                out = strukturViaVision(PROMPT_CATATAN_VISION, bmp, false);
+                if (out != null) ServerAi.catatBerhasil(app);
+            }
+            final List<ParserStrukHasil> f = out;
+            UI_ST.post(() -> callback.onHasil(f));
+        });
+    }
+
+    /** Kirim gambar + prompt ke /v1/ocr server dan urai JSON array jawabannya. */
+    private static List<ParserStrukHasil> strukturViaVision(String prompt, Bitmap bmp,
+                                                              boolean hargaWajibPositif) {
+        String dataUrl = keDataUrlJpeg(bmp);
+        if (dataUrl == null) return null;
+        ServerAi.Hasil hs = ServerAi.ocrVision(dataUrl, prompt);
+        if (hs.jawab == null) return null;
+        return uraiItem(hs.jawab, hargaWajibPositif);
+    }
+
+    /**
+     * Kodekan bitmap menjadi data URL JPEG untuk endpoint vision:
+     * sisi terpanjang diskalakan ke maks 1568px, kualitas JPEG 80.
+     * Null bila pengodean gagal.
+     */
+    private static String keDataUrlJpeg(Bitmap bmp) {
+        try {
+            int w = bmp.getWidth();
+            int h = bmp.getHeight();
+            int terpanjang = Math.max(w, h);
+            Bitmap pakai = bmp;
+            if (terpanjang > 1568) {
+                float skala = 1568f / terpanjang;
+                pakai = Bitmap.createScaledBitmap(
+                    bmp, Math.round(w * skala), Math.round(h * skala), true);
+            }
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            pakai.compress(Bitmap.CompressFormat.JPEG, 80, bos);
+            return "data:image/jpeg;base64,"
+                + Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP);
+        } catch (Exception e) {
+            return null;
+        }
+    }
 
     /**
      * Susun item struk dari baris teks ML Kit lewat Server AI.
@@ -395,7 +487,21 @@ public class TanyaAiActivity extends AppCompatActivity {
 
             ServerAi.Hasil hs = ServerAi.tanya(pesan, 1500);
             if (hs.jawab == null) return null;
-            String isi = hs.jawab.replace("```json", "").replace("```", "").trim();
+            return uraiItem(hs.jawab, hargaWajibPositif);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * Urai jawaban model menjadi daftar item: cari JSON array di dalam
+     * teks (pagar ```json dibuang), tiap elemen {nama, harga}. Dipakai
+     * bersama oleh jalur vision dan jalur teks agar format hasil sama.
+     * Null bila tidak ada item sah.
+     */
+    private static List<ParserStrukHasil> uraiItem(String jawab, boolean hargaWajibPositif) {
+        try {
+            String isi = jawab.replace("```json", "").replace("```", "").trim();
             int a = isi.indexOf('[');
             int b = isi.lastIndexOf(']');
             if (a < 0 || b <= a) return null;
